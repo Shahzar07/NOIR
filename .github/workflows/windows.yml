@@ -34,6 +34,7 @@ jobs:
           $env:NOIR_CI="1"
           $native = Start-Process publish/NOIR.exe -ArgumentList '--self-test' -PassThru -Wait
           $browser = Start-Process publish/NOIR.exe -ArgumentList '--browser-fixtures' -PassThru -Wait
+          Get-Content windows-check.txt, browser-results.txt
           if ($native.ExitCode -or $browser.ExitCode) { throw "See Windows reports for failed or unavailable checks" }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -41,5 +42,7 @@ jobs:
           name: windows-evidence
           path: |
             windows-check.txt
-            *-results.txt
+            tiny-results.txt
+            base-results.txt
+            browser-results.txt
           retention-days: 7
