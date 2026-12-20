@@ -1,100 +1,134 @@
-# NOIR 0.4.0 | English voice and desktop preview
+<div align="center">
 
-NOIR is a supervised Windows x64 assistant. You can issue local voice commands, review a sequence, inspect an app and talk to a connected model. The assistant operates named controls exposed by Windows UI Automation. It cannot operate every app or verify arbitrary clicks.
+<img src="docs/media/cover.webp" width="100%" alt="NOIR for Windows with the main voice panel open">
 
-This preview is unsigned. The downloadable Windows package is cross-compiled with .NET 10. Windows CI separately builds the same source and runs the tests described in TEST-RESULTS.txt. Use disposable examples first. Never disable Windows security to run the preview.
+# NOIR for Windows
 
-## Start on Windows 11 x64
+**Talk to your Windows desktop. Interrupt a task and give the next instruction without reaching for the mic again.**
 
-1. Extract the entire Windows ZIP to a new directory. Keep all files together. Run as a standard user. The package includes .NET and three English models. Local streaming and Whisper need Microsoft Edge WebView2 Runtime. Native libraries can also require the Microsoft Visual C++ x64 runtime and a compatible CPU. Windows speech is an alternative on machines with an English recognizer installed.
-2. With NOIR closed, run Check Windows.cmd. It checks shortcut registration, Windows speech components and an isolated text control. The optional Benchmark Windows.cmd times 100 native operations and 100 accessibility lookups. Neither uses a real microphone.
-3. Start NOIR.exe. Move the panel by dragging its header. Resolve any shortcut conflict and restart. Under Models, privacy and voice, use Test speaker and microphone locally. The test plays a phrase, opens the default mic with consent and shows peak input, transcript and local decoding time. It replaces any preview. Windows chooses the default input and output devices.
-4. Open Practice.html in Chrome or Edge. Leave the page in front, keep NOIR visible, and press Ctrl+Shift+Space. Say “focus project note then type hello world” and pause. Or type the request into the panel, refocus the page and press Ctrl+Shift+Enter.
-5. Read the action, target and proposed text. Press Ctrl+Shift+Y once for focus. Wait for the next review, check it and press Ctrl+Shift+Y again to insert. Verify the result on the page. Reload the page to reset it. Stop immediately with Alt+Shift+X.
+[**Download Windows setup**](https://github.com/Shahzar07/NOIR/releases/download/v0.5.0/NOIR-0.5.0-Setup-x64.exe)  ·  [Release and checksum](https://github.com/Shahzar07/NOIR/releases/tag/v0.5.0)  ·  [User guide](docs/guide.md)  ·  [Windows test report](TEST-RESULTS.txt)
 
-Local commands do not require login. Keep the pointer still while reviewing and confirming. If a result is uncertain, check the target yourself before making another request.
+[![Windows verification](https://github.com/Shahzar07/NOIR/actions/workflows/windows.yml/badge.svg)](https://github.com/Shahzar07/NOIR/actions/workflows/windows.yml)
+![Platform](https://img.shields.io/badge/Windows-x64-184B56?style=flat-square)
+![Voice](https://img.shields.io/badge/English-local%20recognition-266259?style=flat-square)
+![Preview](https://img.shields.io/badge/v0.5.0-unsigned%20preview-64598E?style=flat-square)
 
-## Speed and recognition
+</div>
 
-- English fast stream is the default. NOIR warms the small US English Vosk model, feeds it 16 kHz mono frames while you speak and shows partial text. In the controlled audio test, eight quiet 64 ms frames end a fast utterance after about 512 ms. Real pauses, buffering and noise change the timing. Turn off Finish after a pause for manual dictation endpoints. Live always uses automatic endpoints.
-- A recognized command normally goes directly to review if another app is focused. Turn off Review spoken commands immediately to edit first. Only final transcripts can reach review. An unclear, short open or launch phrase gets a second local reading using the list of supported application names. This can force a wrong match. If it suggests a supported app, NOIR shows the first reading and the proposed correction. Check it and press Ctrl+Shift+Enter before confirming. A suggested correction never creates an approval by itself. Try the full names “Open Google Chrome” or “Open Microsoft Edge”.
-- For longer English dictation try Whisper Base. Whisper Tiny is the lighter alternative. Both use an English-only model, provisional Tiny decoding when possible and a full final decode after roughly a second of quiet. Windows English dictation uses its installed recognizer. Speech modes use the default devices. The v0.3 multilingual speech models are not included in this English release.
-- WebView2 requests noise suppression for background noise, acoustic echo cancellation for playback leakage, and automatic gain. The panel displays reported support. Energy-based voice detection identifies sustained sound and quiet. It cannot isolate a particular speaker. Fans, televisions, other voices and poor microphones can cause missed or false starts. Try headphones and use manual endpoints for long pauses.
+## Start live
 
-## Controls
+Select **Start live** and approve the microphone session. Say **“Open Google Chrome.”** Focus a long page, then say **“Scroll down.”** After NOIR verifies the scroll it keeps listening. Say **“Stop”** or press **Alt + Shift + X** to end the session.
 
-| Shortcut or button | Function |
+| Live mode | How it works |
 |---|---|
-| Ctrl+Shift+Space | Start or finish one recording, limited to about 20 seconds. After a verified command this starts a fresh request. Otherwise clear the preview first. |
-| Ctrl+Shift+Enter | Review a typed, edited or spoken action in the foreground app. |
-| Ctrl+Shift+Y | Confirm that one preview within 30 seconds. Wait for the next preview before confirming again. |
-| Alt+Shift+X or Stop | Cancel pending operations, request microphone closure, stop watching and stop playback. Already dispatched changes or requests cannot be retracted. |
-| Watch | Start or stop up to ten minutes of visible, local screen observation. Minimizing also ends it. |
-| Ctrl+Shift+F8 | Preview one still image of the foreground window or all displays, then choose whether to send it with your question. |
-| Clear | Stop and remove the visible transcript and output. |
+| Talk and control apps | Runs supported navigation locally. If a model is connected, other requests can get an answer or a proposed plan. |
+| Conversation only | Sends final speech transcripts for answers. No app actions. |
+| Local commands only | Recognizes English on the PC. No account or cloud requests. |
 
-### Local actions
+After session consent, a direct single request to scroll, move to an adjacent tab, maximize or restore a window, or launch a supported app can run after a short preview. **Use in a private space.** Bystanders can trigger commands. AI plans, text insertion, clicks and other edits require **Ctrl + Shift + Y** for each step. Speaking again cancels a pending action. An already dispatched operation cannot be undone by Stop.
 
-In Command mode join up to six supported steps with “then”. Once a type step begins, the rest is literal text. Use Text mode for verbatim insertion. Each change requires a new approval. Review reads the foreground window again, binds the approval to the observed control and checks the result. A changed or unknown result halts the sequence. No automatic retries. To undo, use the target application's undo if supported.
+## Try a two-step edit
 
-| Example | Required support |
+Open the practice page in Chrome or Edge and say **“Focus Project note then type hello world.”** NOIR checks the field, waits for your approval, then shows the exact text before you approve insertion. This command runs locally. You can try it without a provider account.
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/media/confirm.webp" width="96%" alt="NOIR asking for confirmation of a focus action in the Windows test workspace"><br><b>Review the field</b></td>
+<td width="50%" align="center"><img src="docs/media/verified.webp" width="96%" alt="NOIR reporting the result of the Windows test insertion"><br><b>Check the readback</b></td>
+</tr>
+</table>
+
+[▶ Watch the desktop walkthrough](https://github.com/Shahzar07/NOIR/raw/main/docs/media/desktop.mp4) · [▶ Watch the voice panel](https://github.com/Shahzar07/NOIR/raw/main/docs/media/voice.mp4)
+
+The desktop walkthrough uses a sequence of real panel captures from the disposable Windows test app. The voice clip shows synthetic English speech through WebView2. The model response is simulated. The scroll and approval checks run against a separate Windows application. Both previews are silent. Test approvals are automated only in the isolated fixture.
+
+## Install
+
+1. Download the x64 setup file and SHA256SUMS.txt from the [preview release](https://github.com/Shahzar07/NOIR/releases/tag/v0.5.0). Verify the file with PowerShell before opening it.
+2. Run setup under your own Windows account. Open **NOIR** from Start. If Windows blocks the unsigned preview, review the source or consult your administrator. Keep Windows protections on.
+3. Expand **Voice, apps and privacy** and select **Find mics**. Pick the right input and try **Quiet voice** if the meter barely moves. Run **Calibrate microphone and speaker**. Keep quiet during playback, then repeat the phrase when prompted. Use **Windows sound devices** to change the system defaults.
+4. Open `%LOCALAPPDATA%\Programs\NOIR\Practice.html`. Leave the page focused. Press **Ctrl + Shift + Space** and speak. Keep the pointer still while approving a step.
+
+```powershell
+Get-FileHash .\NOIR-0.5.0-Setup-x64.exe -Algorithm SHA256
+```
+
+Designed for Windows 11 x64. Setup includes .NET and the local speech models. Microphone capture needs Microsoft Edge WebView2 Runtime. Some systems also need the Visual C++ x64 runtime. Remove NOIR through Windows Settings → Apps → Installed apps.
+
+## Voice that stays local
+
+<img src="docs/media/listen.gif" align="right" width="38%" alt="Live interim transcript in the NOIR Windows voice fixture">
+
+**Fast stream** shows words as you speak. Short commands end after five consecutive quiet frames, about 320 ms under controlled conditions. Turn off the short-pause setting if NOIR cuts you off. Try Whisper Base for longer dictation or Whisper Tiny to reduce decoding work.
+
+**Mini** leaves the voice status, microphone indicator and emergency stop within reach. The full panel returns for review.
+
+**Once** records a single request. If a quiet phrase misses the speech detector, press Finish to try a second local decode. Use Start live for a continuous session. Microphone audio stays on your computer. Connected modes may send final text to your chosen provider.
+
+<br clear="all">
+
+<p align="center"><img src="docs/media/mini.webp" width="50%" alt="NOIR in compact mode"></p>
+
+## Things to try
+
+| Say | What NOIR does |
 |---|---|
-| Inspect window | Read-only title, focus and up to 40 accessibility labels |
-| Open calculator | System Notepad, Calculator, File Explorer Documents or a system installation of Chrome or Edge |
-| Switch window EXACT TITLE | Unique, visible window in another supported process such as Chrome, Edge, Firefox, Notepad, Explorer, VS Code or selected Office apps |
-| Switch tab NAME | Named tab with a selection pattern |
-| Focus Project note | Uniquely named, keyboard-focusable control |
-| Type Hello from NOIR | Focused, labeled, readable and empty editable field or supported blank Notepad editor |
-| Scroll down or scroll up | Accessible vertical scroll container |
-| Select Music | Selectable list, tree, data or radio item |
-| Expand Documents or collapse Documents | Accessible expandable item |
-| Toggle Show tips | Visible checkbox or button with a readable toggle state |
-| Click Demo view | Invokable button, link or menu item. Only a changed window title is reported. Check the actual outcome manually. Use clicks last. |
+| “List windows” | Lists visible window titles locally. |
+| “Switch window” followed by an exact title | Finds a unique visible window, including another window in the same app. |
+| “Maximize window” or “Restore window” | Checks and changes the window state when supported. |
+| “Open Google Chrome” or “Open Microsoft Edge” | Launches a supported browser after Live consent or individual approval. |
+| “Inspect window” | Reads the focused control and accessible labels. |
+| “Toggle Show tips” | Checks the named checkbox and reads its new state. |
+| “Scroll to top” or “Scroll to bottom” | Moves a compatible scrolling surface and checks its position. |
+| “Click here” | Uses the pointer location you chose on an unnamed control. Check it carefully and confirm once. |
+| “Focus Project note then type hello world” | Runs a two-step local plan, with a fresh approval for each action. |
 
-Matching is case-insensitive and exact. Browsers use accessibility support in the current session. Inaccessible views, duplicate labels, large trees, unsupported layouts and protected applications can block a task. NOIR has no shell command mode, coordinate-click fallback or unattended mode. Named controls can have side effects. A sensitive-label blocklist is incomplete, and malicious content can mislabel controls. Never authorize financial, destructive, permission or publishing tasks. Approvals expire on detected changes. Takeover checks poll at 60 ms, so brief input events may be missed. The hotkeys depend on the UI thread.
+Say “next tab” or “previous tab” to navigate a compatible tab strip. NOIR uses Windows UI Automation. It cannot control every application, elevated window, protected field or custom interface. The pointer fallback is local only. It rechecks focus, pointer position and the captured image. A visual change does not prove that an app completed your intended task. Do not use it for sensitive actions.
 
-## Screen access and privacy
+## Review and stop
 
-Watch requires consent and samples the current foreground rectangle or all displays locally about every 900 ms. Choose the scope before enabling Watch. It shows the application, window title, focus and number of image changes, retaining only the latest observation in memory between samples. It pauses for NOIR, blocked apps, password focus or inaccessible windows. A blinking caret can count as a change. This is change detection and accessibility context, with no continuous cloud video or background visual reasoning.
+| Shortcut | Action |
+|---|---|
+| Ctrl + Shift + Space | Start or finish one request, or end Live |
+| Ctrl + Shift + Enter | Review against the focused app |
+| Ctrl + Shift + Y | Approve one step within 30 seconds |
+| Ctrl + Shift + F8 | Review a screenshot before sharing |
+| Alt + Shift + X | Stop listening, watching, playback and pending work |
 
-To ask about the screen, enter a question and use Ctrl+Shift+F8, or start Watch, start Live, focus the target and say “screen what am I looking at”. The Live shortcut needs a recent watched sample and recaptures the same window for review. A fresh JPEG preview, scaled to a maximum 1600-pixel long edge, is required before each upload. Only the approved image and question are sent to the selected model. Screen answers cannot issue actions. Other visible windows, notifications or sensitive content may appear. No automatic redaction is guaranteed. Close private apps and inspect the image before sharing.
+**Watch** follows the foreground app or selected desktop scope for up to ten minutes. The latest screen sample stays in memory on this PC. A separate preview and approval are required for each image upload. Stop cannot undo an edit or retrieve data already sent.
 
-## Optional connected features
+## Optional AI
 
-Choose ChatGPT plan and Continue with ChatGPT, or enter a personal OpenAI or Claude API key and the exact model ID. ChatGPT plan usage requires authorization and an eligible model. It uses the system browser, loopback OAuth with PKCE, validated ID tokens and the account's model catalog. API billing is separate. Claude subscription login is not integrated. There is no automatic provider fallback. Set spending limits with your provider. Model access, network speed, quota, image support and service pricing vary.
+Select a provider for Ask, Draft, Plan, Live and approved screenshot questions. If you connect ChatGPT, select an available model and choose **Start live**. The sign-in is session-only. Restarting requires signing in again.
 
-- Ask sends the preview for a short answer. Draft requests text for editing. Explain sends inspected labels after a separate confirmation. These may contain names and private window titles.
-- Plan sends your request for a proposed list of up to six allowed actions. Inspect each step and control name before confirming. Images and webpage instructions never become an executable plan. A failed step stops the sequence.
-- Live asks before listening for up to three minutes or ten requests. Final detected speech, including possible bystander speech, goes as text with up to two prior exchanges to the selected provider. NOIR sends no raw audio. Screen questions require separate image consent. Live conversation cannot operate controls. Speak to interrupt or use Stop. A submitted request may still be billed. Live needs reported echo cancellation, a local model and a Windows voice. The separate Listen during replies option opens the mic during a verification reply to allow interruption.
-- Keys and access tokens stay in memory for the session. Disconnect clears them. Revoke grants in ChatGPT settings if needed. To remove the WebView profile, registration ID and hashed account binding, close NOIR and delete %LOCALAPPDATA%\NOIR. Delete saved diagnostic reports separately from %TEMP%. NOIR saves no transcript or audio archive. Windows and WebView2 may perform their own service activity.
+By default, natural-language planning receives your final words. **Include visible control names** lets the model also see up to 28 filtered interface labels during Live control requests. These can include private information. Form values and screenshots are excluded from that pathway. Live conversation can include up to two previous exchanges. A screen question with Watch active still requires image approval.
 
-## Build and repeat verification
+The ChatGPT option requests [eligible plan access](https://developers.openai.com/siwc/token-sharing-open-source). The OpenAI and Claude API options use your own separately billed keys for this session. NOIR does not switch providers automatically. See the [guide](docs/guide.md) for data flow, time limits and resetting local state.
 
-The source package contains no model binaries. Use Windows, the .NET 10 SDK, Node.js and PowerShell. From the repository root run the following commands.
+## Measured on Windows
 
-    ./Models.ps1
-    dotnet run --project Checks -c Release
-    node --test Checks/audio.test.js
-    dotnet publish Desktop -r win-x64 -c Release --self-contained true -o publish
-    ./publish/NOIR.exe --self-test
-    ./publish/NOIR.exe --benchmark
+| Check | Result |
+|---|---|
+| Five commands replayed at speaking speed | 395 ms median from the last loud frame to visible text, 5/5 intents |
+| Ten clean commands | 8/10 on the first pass, 2 correct additional suggestions for review |
+| Ten commands with 15 dB uniform noise | 9/10 on the first pass, 1 correct additional suggestion for review |
+| Chrome and Edge | Verified focus, insertion, toggle and rejection of stale approvals |
+| Windows setup | Installed, launched, self-tested and uninstalled |
 
-The Windows verification workflow additionally uses a checksum-verified speech recording, synthetic Windows speech in clean and noisy conditions, temporary Chrome and Edge profiles, and an isolated WebView2 build with synthetic audio. The normal app excludes the input fixture. See TEST-RESULTS.txt for measurements and gaps. Model downloads are checksum checked on initial installation.
+These are small, controlled Windows Server 2025 tests. The runner has no physical audio devices. Microphone accuracy, speaker echo, real-world conversation latency and account eligibility need separate testing. [Read the evidence](TEST-RESULTS.txt).
 
-### Device acceptance before wider use
+## Build from source
 
-Use disposable data and record the Windows build, CPU, devices, selected recognizer and input distance. Test at least 30 distinct English commands per speaker across accents, first in quiet, then with fan noise, keyboard noise and a television. Separately count exact intents, word errors, refusals, missing results and wrong actions. Test quiet speech and pauses inside sentences. Compare a headset with speakers. Try interrupting playback at several points, including while the provider is responding. Verify that no assistant reply starts a turn by itself. Test Stop, a changed tab and a changed target before every step. Review redacted timing totals only.
+Use .NET 10 SDK, Node.js and PowerShell on Windows. Model downloads are checked before installation.
 
-Proposed release gates are at least 95% correct command intents in quiet, at least 90% in noise, p95 below 900 ms from end of speech to final local fast transcript, and zero unconfirmed or wrong-target changes. Measure p50 and p95 for speech end, transcript, first audible response and verified action separately. Measure battery, process memory and CPU on the target laptop. Compare other assistants on identical tasks and hardware. These are targets, not achieved release claims.
+```powershell
+./Models.ps1
+dotnet run --project Checks -c Release
+node --test Checks/audio.test.js
+dotnet publish Desktop -r win-x64 -c Release --self-contained true -o publish
+./publish/NOIR.exe --self-test
+```
 
-## References
+For installer builds, install Inno Setup 6 and run `./packaging/Windows.ps1` after publishing. The script uses Chocolatey to install the compiler if missing. The [Windows workflow](.github/workflows/windows.yml) contains the complete verification sequence. Dependencies and model notices are in [Notices](Notices).
 
-- https://openai.com/index/meet-skydive/
-- https://github.com/walidboulanouar/freefall
-- https://developers.openai.com/siwc/token-sharing-open-source
-- https://developers.openai.com/api/docs/guides/images-vision
-- https://platform.claude.com/docs/en/api/overview
-- https://alphacephei.com/vosk/models
-- https://github.com/sandrohanea/whisper.net
-- https://huggingface.co/ggerganov/whisper.cpp
-- https://github.com/ggml-org/whisper.cpp/tree/master/samples
+Inspired by [Freefall](https://github.com/walidboulanouar/freefall) and [Skydive](https://openai.com/index/meet-skydive/). NOIR is an independent Windows project.

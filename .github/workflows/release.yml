@@ -1,0 +1,36 @@
+name: Publish verified NOIR preview
+on:
+  push:
+    branches: [main]
+    paths: ['packaging/v0.5.0.json']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'Shahzar07/NOIR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the tested commit and installer before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(jq -er .run packaging/v0.5.0.json)
+          tested=$(jq -er .commit packaging/v0.5.0.json)
+          expected=$(jq -er .sha256 packaging/v0.5.0.json)
+          [[ "$run" =~ ^[0-9]+$ && "$tested" =~ ^[0-9a-f]{40}$ && "$expected" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" |
+            jq -e --arg sha "$tested" '.head_sha == $sha and .conclusion == "success" and .head_branch == "main" and .path == ".github/workflows/windows.yml"'
+          git merge-base --is-ancestor "$tested" HEAD
+          git diff --exit-code "$tested" HEAD -- Desktop Core Checks Models.ps1 Notices Practice.html packaging/NOIR.iss packaging/Windows.ps1
+          gh run download "$run" --name NOIR-0.5.0-Setup-x64 --dir verified
+          setup=verified/NOIR-0.5.0-Setup-x64.exe
+          echo "$expected  $setup" | sha256sum --check -
+          gh release create v0.5.0 "$setup" verified/SHA256SUMS.txt docs/media/voice.mp4 docs/media/desktop.mp4 --prerelease --target "$GITHUB_SHA" --title 'NOIR 0.5.0 · Windows preview' --notes-file docs/release.md
+          gh release view v0.5.0 --json url,assets,isPrerelease
