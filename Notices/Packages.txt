@@ -1,0 +1,6 @@
+Microsoft .NET Runtime, Windows Desktop, System.Speech and Microsoft.Extensions
+https://github.com/dotnet/runtime
+https://github.com/dotnet/wpf
+Microsoft.IdentityModel (MIT)
+https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+Exact dependencies and versions are listed in NOIR.deps.json.

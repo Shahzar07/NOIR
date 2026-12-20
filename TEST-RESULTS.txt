@@ -1,0 +1,102 @@
+NOIR 0.2 Linux test evidence. Windows results pending. Timings are not end-to-end.
+PASS 1  valid mixed-language approval
+PASS 2  single use
+PASS 3  reject changed Target { Window = 45, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
+PASS 4  reject changed Target { Window = 31, Pid = 45, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
+PASS 5  reject changed Target { Window = 31, Pid = 56, Started = 45, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
+PASS 6  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 45, Runtime = element, Tab = tab, Empty = True, Focused = True }
+PASS 7  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = changed, Tab = tab, Empty = True, Focused = True }
+PASS 8  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = 2, Empty = True, Focused = True }
+PASS 9  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = False, Focused = True }
+PASS 10  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = False }
+PASS 11  stop revokes approval
+PASS 12  preview edited
+PASS 13  30 second expiry
+PASS 14  monotonic clock regression
+PASS 15  forged approval
+PASS 16  nonempty
+PASS 17  focus missing
+PASS 18  invalid text
+PASS 19  invalid text
+PASS 20  invalid text
+PASS 21  invalid text
+PASS 22  exact normalized readback
+PASS 23  wrong readback
+PASS 24  wrong verification tab
+PASS 25  registration
+PASS 26  reauthorization
+PASS 27  state mismatch
+PASS 28  client mismatch
+PASS 29  consent denied
+PASS 30  no client ID
+PASS 31  placeholder client
+PASS 32  identity only
+PASS 33  plan scopes
+PASS 34  untrusted input has no tools
+PASS 35  SSE completed
+PASS 36  incomplete response rejected
+PASS 37  incomplete response rejected
+PASS 38  incomplete response rejected
+PASS 39  100 competing approval attempts, exactly one succeeds
+PASS 40  scroll up
+PASS 41  scroll down
+PASS 42  inspect window
+PASS 43  switch tab Work
+PASS 44  focus Email
+PASS 45  type Good day
+PASS 46  نیچے کرو
+PASS 47  لکھو سلام
+PASS 48  unsupported delete files
+PASS 49  unsupported send email
+PASS 50  unsupported buy now
+PASS 51  unsupported confirm
+PASS 52  unsupported click Publish
+PASS 53  unsupported focus 
+PASS 54  private field Password
+PASS 55  private field Card number
+PASS 56  private field verification code
+PASS 57  private field Token
+PASS 58  private field Address and search bar
+PASS 59  private field PIN
+PASS 60  private field 
+PASS 61  password flag
+PASS 62  existing text
+PASS 63  no fuzzy matches
+PASS 64  ignore silence without model
+64 checks passed. 100,000 synthetic gate cycles in 331.5 ms. Linux CPU only; no UI, network or speech.
+PASS 65  snapshot labels cannot grant tools
+PASS 66  type command only inserts its argument
+PASS 67  Urdu insert argument
+67 final checks passed.
+✔ silence and low fan floor (7.112285ms)
+✔ short transient cannot interrupt (0.337864ms)
+✔ sustained voice triggers once (0.336152ms)
+✔ don't cut a mid-sentence pause (0.338577ms)
+✔ utterance finishes after silence (0.57848ms)
+✔ no passive mic; explicit start requests AEC and NS, voice ends on silence (95.430328ms)
+✔ stop discards pending audio (9.029976ms)
+✔ late microphone consent is cancelled (9.491497ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 467.57558
+nvoice (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
+Whisper run 1 | 11.00s audio | 4374ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 2 | 11.00s audio | 6382ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 3 | 11.00s audio | 3546ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+ntiny (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
+Whisper run 1 | 11.00s audio | 10647ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 2 | 11.00s audio | 6342ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 3 | 11.00s audio | 10002ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+b2 (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
+Whisper run 1 | 11.00s audio | 10715ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 2 | 11.00s audio | 11934ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 3 | 11.00s audio | 10152ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+t2 (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
+Whisper run 1 | 11.00s audio | 6951ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 2 | 11.00s audio | 5325ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+Whisper run 3 | 11.00s audio | 5104ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.

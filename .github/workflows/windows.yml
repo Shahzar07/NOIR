@@ -1,0 +1,45 @@
+name: NOIR Windows verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, noir-v02]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Core and voice checks
+        shell: pwsh
+        run: |
+          node --test Checks/audio.test.js
+          if ($LASTEXITCODE) { throw "Audio detector failed" }
+          ./Models.ps1
+          Invoke-WebRequest https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav -OutFile sample.wav
+          if ((Get-FileHash sample.wav).Hash -ne "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e") { throw "Sample changed" }
+          foreach ($model in 'tiny','base') {
+            dotnet run --project Checks -c Release -- "Desktop/audio/$model.bin" sample.wav | Tee-Object "$model-results.txt"
+            if ($LASTEXITCODE) { throw "Voice checks failed" }
+          }
+      - name: Publish
+        run: dotnet publish Desktop -c Release --self-contained true -r win-x64 -o publish
+      - name: Windows control and browser tests
+        shell: pwsh
+        run: |
+          $env:NOIR_CI="1"
+          $native = Start-Process publish/NOIR.exe -ArgumentList '--self-test' -PassThru -Wait
+          $browser = Start-Process publish/NOIR.exe -ArgumentList '--browser-fixtures' -PassThru -Wait
+          if ($native.ExitCode -or $browser.ExitCode) { throw "See Windows reports for failed or unavailable checks" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-evidence
+          path: |
+            windows-check.txt
+            *-results.txt
+          retention-days: 7
