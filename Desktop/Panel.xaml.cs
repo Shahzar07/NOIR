@@ -42,9 +42,11 @@ public partial class Panel : Window
     [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32")] static extern short GetAsyncKeyState(int key);
     public Panel(){
-        InitializeComponent();InitPanel();InitWatch();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
+        InitializeComponent();InputChoice.ItemsSource=new[]{DefaultInput};InputChoice.SelectedIndex=0;InitPanel();InitWatch();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
         SourceInitialized+=(_,_)=>{
             handle=new WindowInteropHelper(this).Handle;
+            Left=SystemParameters.WorkArea.Left+(SystemParameters.WorkArea.Width-Width)/2;
+            Top=SystemParameters.WorkArea.Top+16;
             SetWindowDisplayAffinity(handle,0x11); // Best effort. Users still review every shared image.
             HwndSource.FromHwnd(handle).AddHook(Messages);
             hotkeys=Notepad.RegisterHotKey(handle,1,0x4005,88)&&Notepad.RegisterHotKey(handle,2,0x4006,32)&&
@@ -61,6 +63,7 @@ public partial class Panel : Window
         };
         Closed+=(_,_)=>{watch.Stop();Unregister();Cancel();speech?.Dispose();};
         watch.Tick+=(_,_)=>{
+            if(capture&&Environment.TickCount64-lastLevel>6000){Abort("Microphone stopped delivering audio. Check Windows sound devices and use Find mics.");return;}
             if(capture&&Environment.TickCount64-audioStart>(live?180000:22000)){Abort("Audio time limit reached.");return;}
             if(rec!=null&&Environment.TickCount64-began>=20000){EndVoice();return;}
             if(inFlight!=0&&((inFlight!=-1&&Notepad.GetForegroundWindow()!=inFlight)||!GetCursorPos(out var currentPoint)||currentPoint!=pointer||OtherInput())){Abort("Takeover detected. Check the target before continuing.");return;}
@@ -80,6 +83,7 @@ public partial class Panel : Window
         if(msg!=0x312||!hotkeys||(WindowState==WindowState.Minimized&&w!=1))return 0;
         handled=true;
         if(w==1)Abort("Stopped. Check the target if an insertion was already dispatched.");
+        else if(w==2&&live)Abort("Live session ended.");
         else if(w==2&&Voice.IsEnabled)Toggle(this,new RoutedEventArgs());
         else if(w==3&&job==null&&rec==null&&!capture)Review();
         else if(w==5)Vision();
@@ -103,14 +107,16 @@ public partial class Panel : Window
     }
     void Abort(string msg){StopWatch();Cancel();ShowState("Paused",msg);}
     void Busy(bool value){
+        value|=live;
+        ShareNames.IsEnabled=Scan.IsEnabled=InputChoice.IsEnabled=Sensitivity.IsEnabled=SessionType.IsEnabled=Quick.IsEnabled=!value;
         Note.IsReadOnly=value; Login.IsEnabled=!value; Explain.IsEnabled=Generate.IsEnabled=!value&&Available;
         TestDevices.IsEnabled=!value;Live.IsEnabled=live||!value;Route.IsEnabled=AskButton.IsEnabled=PlanButton.IsEnabled=See.IsEnabled=ApiPanel.IsEnabled=!value;
         Models.IsEnabled=!value;Voice.IsEnabled=!value&&hotkeys;Mode.IsEnabled=Kind.IsEnabled=Instant.IsEnabled=!value;
     }
     void CloseMic(){
-        EndAudio();var engine=rec;rec=null;
+        EndAudio();scanning=false;var engine=rec;rec=null;
         if(engine!=null){try{engine.RecognizeAsyncCancel();engine.Dispose();}catch{}}
-        Mic.Text="MIC OFF  ·  LOCAL";Mic.Foreground=Brushes.LightGreen;Voice.Content="Speak";Wave(0);finishing=false;
+        Mic.Text="MIC OFF  ·  LOCAL";Mic.Foreground=Brushes.LightGreen;Voice.Content="Once";Wave(0);finishing=false;
     }
     void Toggle(object sender,RoutedEventArgs e){
         if(live){Abort("Conversation ended.");return;}
@@ -118,7 +124,7 @@ public partial class Panel : Window
         if(rec!=null){EndVoice();return;}
         if(job!=null||WindowState==WindowState.Minimized)return;
         if(completedCommand&&Kind.SelectedIndex==0)Note.Clear();
-        if(!string.IsNullOrWhiteSpace(Note.Text)){ShowState("Preview kept","Clear the existing preview before starting a new recording.");return;}
+        if(!string.IsNullOrWhiteSpace(Note.Text)){ShowState("Preview kept","Clear this preview for one-shot speech, or use Start live for continuous requests.");return;}
         Cancel();
         try{
             if(Mode.SelectedIndex!=2){BeginAudio();return;}
@@ -146,7 +152,9 @@ public partial class Panel : Window
     }
     async void Review(){
         if(WindowState==WindowState.Minimized)return;
-        var pending=steps;var binding=focusedStep;Cancel();steps=pending;focusedStep=binding;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(6));Busy(true);
+        var pending=steps;var binding=focusedStep;
+        if(live){ClearApproval();}else Cancel();
+        steps=pending;focusedStep=binding;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(6));Busy(true);
         ShowState("Checking","Reading the active accessibility tree locally.");
         try{
             string text=Guard.Validate(Note.Text);
@@ -155,6 +163,7 @@ public partial class Panel : Window
             var intent=steps?.Next??local?.Single()??new Intent(Verb.Insert,text);
             var original=Notepad.GetForegroundWindow();
             var found=await Task.Run(()=>Surface.Observe(intent,c.Token)).WaitAsync(c.Token);
+            if(live&&voiceTarget!=0&&original!=voiceTarget)throw new InvalidOperationException("Focus changed since your request. Speak again.");
             if(original!=found.Key.Window)throw new InvalidOperationException("Window changed during review.");
             if(job!=c)return;
 
@@ -172,7 +181,14 @@ public partial class Panel : Window
             if(!GetCursorPos(out pointer)||Notepad.GetForegroundWindow()!=target.Window)throw new InvalidOperationException("Focus changed. Review again.");
             surface=found;ticket=gate.Preview(target,intent.Verb==Verb.Insert?intent.Arg:text,Environment.TickCount64);
             if(steps!=null){Details.Text=steps.Describe();if(steps.Index>=3)Details.ScrollToEnd();else Details.ScrollToHome();}
-            ShowState("Confirm action",$"{found.Label} · PID {target.Pid} · 30s."+(steps!=null&&intent.Verb==Verb.Insert?" Insert: "+intent.Arg:""));
+            if(live&&directNavigation&&steps==null&&LiveCommands.FastNavigation(intent.Verb)){
+                var expectedTicket=ticket;
+                ShowState("Navigating",found.Label+" · Say stop or move the mouse to cancel.");
+                await Task.Delay(170,c.Token);
+                if(job!=c||ticket!=expectedTicket||!live)return;
+                job=null;Confirm();return;
+            }
+            ShowState("Confirm · Ctrl + Shift + Y",$"{found.Label} · PID {target.Pid} · 30s."+(steps!=null&&intent.Verb==Verb.Insert?" Insert: "+intent.Arg:""));
         }catch(Exception ex){if(job==c){steps=null;focusedStep=null;ShowState("Blocked",Reason(ex));}}
         finally{if(job==c){inFlight=0;job=null;Busy(false);}c.Dispose();}
     }
@@ -192,7 +208,7 @@ public partial class Panel : Window
                 if(steps.Active){
                     if(target.Action.Verb==Verb.Click){Abort("View changed after click. Check the new page before planning again.");return;}
                     ShowState("Step verified","Checking the next target.");
-                    Review();return;
+                    if(live)voiceTarget=Notepad.GetForegroundWindow();Review();return;
                 }
                 steps=null;
             }
@@ -200,6 +216,7 @@ public partial class Panel : Window
             if(target.Action.Verb==Verb.Click){ShowState("View changed","Check the new window title and page. NOIR will not repeat the click.");return;}
             completedCommand=Kind.SelectedIndex==0;
             ShowState("Verified",target.Label+" · Confirmed by readback.");
+            if(live){ShowState("Done · Listening",target.Label+" · Verified. Speak your next request.");return;}
             Say("Done. I verified the result.");
         }catch{if(job==c)steps=null;if(job==c)ShowState("Unverified","Target changed or editor unavailable. Inspect the target before continuing. No retry.");}
         finally{if(job==c){inFlight=0;job=null;Busy(false);}c.Dispose();}
@@ -221,7 +238,7 @@ public partial class Panel : Window
                 var next=new Plan();var models=await next.Connect(c.Token);
                 if(job!=c)return;
                 plan.Local();plan=next;Models.ItemsSource=models;Models.SelectedIndex=0;Models.Visibility=Visibility.Visible;
-                ShowState("Connected","Select a model and press Draft to submit the text above.");
+                ShowState("Connected","Choose a model, then click Start live to speak and control apps.");
             }else if(Available){
                 var text=await Ask(explain?Purpose.Explain:Purpose.Draft,explain?Details.Text:Note.Text,c.Token);
                 if(explain){if(job==c){Explain.Visibility=Visibility.Collapsed;Details.Text=text;ShowState("Explanation","AI interpretation only. No action taken.");}return;}

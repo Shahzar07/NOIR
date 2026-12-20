@@ -19,7 +19,29 @@
   </Style>
   <Style x:Key="flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="7,4"/><Setter Property="Foreground" Value="#B6C1D0"/></Style>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style TargetType="ComboBox"><Setter Property="MinHeight" Value="27"/><Setter Property="Padding" Value="7,3"/><Setter Property="Foreground" Value="#0F1621"/></Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Foreground" Value="#DAEBED"/><Setter Property="Padding" Value="9,6"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+    <Border x:Name="row" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="6"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="row" Property="Background" Value="#355B65"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="MinHeight" Value="28"/><Setter Property="Foreground" Value="#D6E8ED"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+    <Grid>
+     <ToggleButton x:Name="pick" ClickMode="Press" Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border CornerRadius="8" Background="#22323D" BorderBrush="#38515D" BorderThickness="1"/></ControlTemplate></ToggleButton.Template>
+     </ToggleButton>
+     <ContentPresenter IsHitTestVisible="False" VerticalAlignment="Center" Margin="9,2,24,2" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+     <Path IsHitTestVisible="False" Margin="0,0,10,0" VerticalAlignment="Center" HorizontalAlignment="Right" Stroke="#85DCCA" StrokeThickness="1.5" Data="M0 0 L4 4 L8 0"/>
+     <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}">
+      <Border Background="#19242D" Padding="4" BorderBrush="#42616B" BorderThickness="1" CornerRadius="9" MinWidth="{TemplateBinding ActualWidth}" MaxWidth="390" MaxHeight="220"><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border>
+     </Popup>
+    </Grid>
+    <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Foreground" Value="#A5FFE5"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="CheckBox"><Setter Property="Margin" Value="0,4"/></Style>
  </Window.Resources>
  <Border x:Name="Shell" CornerRadius="23" BorderThickness="1" BorderBrush="#405059" Padding="17,14">
@@ -36,10 +58,10 @@
     </StackPanel>
    </DockPanel>
    <Grid Margin="0,15,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <TextBlock x:Name="State" FontSize="22" FontWeight="SemiBold" Text="Ready when you are"/>
+    <TextBlock x:Name="State" FontSize="22" FontWeight="SemiBold" Text="What can I do?"/>
     <StackPanel x:Name="Meter" Grid.Column="1" Orientation="Horizontal" Height="32" VerticalAlignment="Center"/>
    </Grid>
-   <TextBlock x:Name="Hint" Foreground="#B7C4D2" Margin="0,0,0,11" FontSize="12.5" AutomationProperties.LiveSetting="Polite" Text="Press Ctrl + Shift + Space to talk, or type a request."/>
+   <TextBlock x:Name="Hint" Foreground="#B7C4D2" Margin="0,0,0,11" FontSize="12.5" AutomationProperties.LiveSetting="Polite" Text="Start live for continuous control, or press Ctrl + Shift + Space once."/>
    <TextBlock x:Name="Awareness" Visibility="Collapsed" Foreground="#98F2D9" Background="#172F2E" MaxHeight="56" Padding="7" FontSize="11" Margin="0,0,0,7"/>
    <Border x:Name="Composer" Background="#0D1118" BorderBrush="#35424F" BorderThickness="1" CornerRadius="14" Padding="12,10">
     <StackPanel>
@@ -56,12 +78,12 @@
     </StackPanel>
    </Border>
    <Grid Margin="0,9,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <Button x:Name="Voice" Click="Toggle" Content="Speak" Padding="10,10" FontWeight="SemiBold" FontSize="14" Foreground="#0C2527" Background="{StaticResource aurora}"/>
+    <Button x:Name="Live" Click="ToggleLive" Content="Start live" Padding="10,10" FontWeight="SemiBold" FontSize="14" Foreground="#0C2527" Background="{StaticResource aurora}"/>
     <Button Grid.Column="1" Content="Stop    Alt + Shift + X" Click="StopClick" Margin="8,0,0,0" Background="#302328" Foreground="#FFBDC1" Padding="16,9"/>
    </Grid>
    <UniformGrid x:Name="Tools" Columns="5" Margin="0,9,0,0">
     <Button x:Name="AskButton" Content="Ask" Click="Chat" ToolTip="Send a question to your provider"/>
-    <Button x:Name="Live" Content="Live" Click="ToggleLive" Margin="5,0" ToolTip="Start a voice conversation"/>
+    <Button x:Name="Voice" Content="Once" Click="Toggle" Margin="5,0" Padding="4,8" ToolTip="Dictate once · Ctrl + Shift + Space"/>
     <Button x:Name="PlanButton" Content="Plan" Click="BuildPlan" ToolTip="Propose steps with your provider"/>
     <Button x:Name="See" Content="Screen" Padding="4,8" Click="ScreenHelp" Margin="5,0" ToolTip="Single image review"/>
     <Button x:Name="WatchToggle" Content="Watch" Padding="3,8" Click="ToggleWatch" ToolTip="Follow your foreground window locally"/>
@@ -75,6 +97,14 @@
    <Expander Header="Voice, apps and privacy" Margin="0,9,0,0" Foreground="#B2BDCC" x:Name="Settings">
     <ScrollViewer MaxHeight="224" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,10,8,0">
      <TextBlock Text="ENGLISH VOICE" Foreground="#8FE5D6" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,6"/>
+    <DockPanel Margin="0,0,0,6">
+     <Button x:Name="Scan" DockPanel.Dock="Right" Content="Find mics" Click="ScanMics" Padding="9,5" Margin="6,0,0,0"/>
+     <ComboBox x:Name="InputChoice" AutomationProperties.Name="Microphone" DisplayMemberPath="Name"/>
+    </DockPanel>
+    <TextBlock x:Name="InputStatus" Text="Find mics to choose your input. No audio is saved." FontSize="12" Foreground="#A9BEC8" Margin="0,0,0,6"/>
+    <ComboBox x:Name="Sensitivity" SelectedIndex="0" AutomationProperties.Name="Microphone sensitivity" Margin="0,0,0,6"><ComboBoxItem>Automatic sensitivity</ComboBoxItem><ComboBoxItem>Quiet voice · higher sensitivity</ComboBoxItem><ComboBoxItem>Noisy room · lower sensitivity</ComboBoxItem></ComboBox>
+    <ComboBox x:Name="SessionType" SelectedIndex="0" AutomationProperties.Name="Live session" Margin="0,0,0,6"><ComboBoxItem>Live · talk and control apps</ComboBoxItem><ComboBoxItem>Live · conversation only</ComboBoxItem><ComboBoxItem>Live · local commands only</ComboBoxItem></ComboBox>
+    <CheckBox x:Name="ShareNames" Content="Include visible control names in Live AI requests" Foreground="White" IsChecked="False"/>
     <ComboBox x:Name="Mode" AutomationProperties.Name="Recognition engine" SelectedIndex="0"><ComboBoxItem>English · fast stream</ComboBoxItem><ComboBoxItem>English · Whisper Base</ComboBoxItem><ComboBoxItem>Windows · English dictation</ComboBoxItem><ComboBoxItem>English · Whisper Tiny</ComboBoxItem></ComboBox>
     <CheckBox x:Name="Quick" Content="Short pauses for fast commands" Foreground="White" IsChecked="True"/>
     <CheckBox x:Name="Instant" Foreground="White" Content="Review spoken commands immediately" IsChecked="True" Margin="0,5"/>

@@ -138,4 +138,11 @@ Test(Math.Abs(DeviceMetrics.Db(.1)+20)<.001,"calibration dBFS");
 Test(DeviceMetrics.Match("The blue train arrives at 10.",DeviceMetrics.Phrases[0]),"correct spoken response");
 Test(!DeviceMetrics.Match("The blue train arrives at 11.",DeviceMetrics.Phrases[0]),"incorrect spoken response");
 Test(DeviceMetrics.Result([1f,0f],"","",0,.1,100).Contains("Clipping"),"clipping warning");
+Test(LiveCommands.Plain("hey noir can you please open calculator")=="open calculator","natural command prefix");
+Test(LiveCommands.Decode("""{"reply":"I can help","steps":[]}""").Reply=="I can help","live speech answer");
+Test(LiveCommands.Decode("""{"reply":"","steps":["focus Note","type Draft"]}""").Steps.Length==2,"live plan through grammar");
+foreach(var badPlan in new[]{"""{"reply":"done","steps":["open edge"]}""","""{"reply":"","steps":["click here"]}""","""{"reply":"","steps":["click Send"]}""","""{"reply":"","steps":["delete file"]}""","""{"reply":"","steps":["click Home","type Draft"]}"""})
+    Refused(()=>LiveCommands.Decode(badPlan),"unsafe Live plan rejected");
+foreach(var verb in new[]{Verb.Click,Verb.Point,Verb.Insert,Verb.Toggle,Verb.Select,Verb.Focus,Verb.Window})
+    Test(!LiveCommands.FastNavigation(verb),"requires confirmation "+verb);
 Console.WriteLine($"{n} final checks passed.");

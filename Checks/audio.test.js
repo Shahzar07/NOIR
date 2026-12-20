@@ -91,3 +91,26 @@ test("calibration measures speaker output without feeding speech recognition",as
  assert.equal(m.events.at(-1).type,"final");
  assert.equal(Buffer.from(m.events.at(-1).pcm,"base64").length,12*2048);
 });
+test("44.1 and 48 kHz device clocks give contiguous 16 kHz mono across callbacks",()=>{
+ for(const rate of [16000,44100,48000]){
+  const frames=[],push=detector.convert(rate,f=>frames.push(f));
+  for(let i=0;i<rate*2;i+=1024)push(new Float32Array(Math.min(1024,rate*2-i)).fill(.125));
+  assert.equal(frames.length,31);assert.ok(frames.every(f=>f.length===1024&&f.every(v=>Math.abs(v-.125)<.000001)));
+ }
+});
+test("manual Finish preserves quiet speech even if VAD never fired",async()=>{
+ const m=simulation();m.send("start",14,false,true);await turn();
+ for(let j=0;j<45;j++)m.audio(.001);
+ m.send("finish",14);
+ assert.equal(Buffer.from(m.events.at(-1).pcm,"base64").length,45*2048);
+});
+test("soft speech triggers with quiet sensitivity and chosen input",async()=>{
+ const m=simulation();m.send("start",15,false,true,{sensitivity:"quiet",device:"headset"});await turn();
+ assert.equal(m.calls[0].audio.deviceId.exact,"headset");
+ for(let j=0;j<10;j++)m.audio(.003);
+ assert.ok(m.events.some(x=>x.type==="voice"));m.send("stop",16);
+});
+test("device scan closes immediately without posting PCM",async()=>{
+ const m=simulation();m.send("start",18,false,true,{scan:true});await turn();
+ assert.equal(m.stopCount(),1);assert.deepEqual(m.events.map(e=>e.type),["ready","scanned"]);
+});

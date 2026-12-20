@@ -13,7 +13,12 @@ public partial class Panel
         decoder?.Cancel();
         EnglishStream? current=null;
         current=new EnglishStream(audioPath,text=>Dispatcher.InvokeAsync(()=>{
-            if(capture&&current==decoder)Note.Text=text;
+            if(capture&&current==decoder){
+                if(live&&text.Trim().ToLowerInvariant() is "stop" or "stop listening"){Abort("Stopped by voice.");return;}
+                Note.Text=text;
+                if(live&&control&&Intent.TryCommand(LiveCommands.Plain(text),out var heard)&&heard!=null)
+                    Hint.Text="Hearing "+heard.Verb+" · waiting for the final words";
+            }
         }));
         decoder=current;
     }
@@ -73,13 +78,15 @@ public partial class Panel
         }catch{Engine.Text="WebView2 unavailable. Switch to Windows speech or type.";}
     }
     void Post(string action){
-        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,fast=Fast,live,meter=true,monitor=checkingAudio,shortTurn=Fast&&!live&&!checkingAudio&&Kind.SelectedIndex==0&&Quick.IsChecked==true,auto=checkingAudio||live||AutoEnd.IsChecked==true||barge}));
+        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,fast=Fast,live,meter=true,monitor=checkingAudio,scan=scanning,device=scanning?"":InputId,
+            sensitivity=Sensitivity.SelectedIndex switch{1=>"quiet",2=>"noisy",_=>"auto"},
+            shortTurn=Fast&&(!live||control)&&!checkingAudio&&Kind.SelectedIndex==0&&Quick.IsChecked==true,auto=checkingAudio||live||AutoEnd.IsChecked==true||barge}));
     }
     void BeginAudio(bool interrupt=false){
         if(!ready){ShowState("Voice unavailable","Wait for WebView2 or choose Windows speech in settings.");return;}
-        barge=interrupt;capture=true;audioId++;audioStart=Environment.TickCount64;
-        Busy(true);Voice.IsEnabled=true;Voice.Content="Finish";
-        Mic.Text=live?"● LIVE · TEXT TO "+Selected:"● MIC ON  ·  LOCAL";Mic.Foreground=Brushes.Orange;
+        barge=interrupt;micFrames=0;strongest=0;lastLevel=Environment.TickCount64;capture=true;audioId++;audioStart=Environment.TickCount64;
+        Busy(true);Voice.IsEnabled=!live;Voice.Content=live?"Mic on":"Finish";
+        Mic.Text=live?(online?"● LIVE · "+Selected:"● LIVE · LOCAL"):"● MIC ON  ·  LOCAL";Mic.Foreground=Brushes.Orange;
         ShowState(interrupt?"Speaking":"Starting mic",interrupt?"Speak to interrupt. Listening is active.":"Starting local microphone.");
         try{Post("start");}catch{Abort("Cannot open the audio engine.");}
     }
@@ -96,17 +103,24 @@ public partial class Panel
         if(type=="ready"){ready=true;Engine.Text="Local English voice · default devices";
             _=Task.Run(()=>{try{EnglishStream.Warm(audioPath);}catch{Dispatcher.InvokeAsync(()=>Engine.Text="Fast model unavailable. Select local English.");}});return;}
         if(!capture||data.GetProperty("id").GetInt32()!=audioId)return;
+        if(type=="devices"){ListInputs(data);return;}
+        if(type=="scanned"){
+            CloseMic();Busy(false);InputStatus.Text=$"{InputChoice.Items.Count-1} input options found. Choose a microphone.";
+            ShowState("Choose your mic",InputStatus.Text);return;
+        }
         if(type=="level"){
             var level=data.GetProperty("rms").GetDouble();
-            Wave(level);if(checkingAudio&&levelsTest.Count<360)levelsTest.Add(level);
+            Level(level);
             return;
         }
-        if(type=="failed"){Abort("Allow desktop microphone access or use Windows speech.");return;}
+        if(type=="failed"){Abort(DeviceFailure(data.GetProperty("reason").GetString()));return;}
         if(type=="listening"){
             var aec=data.GetProperty("aec").GetBoolean();var ns=data.GetProperty("ns").GetBoolean();
             Engine.Text=$"Echo cancellation {(aec?"on":"unconfirmed")} · Noise suppression {(ns?"on":"unconfirmed")}";
+            echoReady=aec;
+            InputStatus.Text=Intent.Clean(data.GetProperty("device").GetString()??"Microphone")+" · "+data.GetProperty("rate").GetInt32()+" Hz";
             if(checkingAudio){await Calibrate(audioId);return;}
-            if((live||barge)&&!aec){Abort("Echo cancellation unavailable. Barge-in stopped.");return;}
+            if(barge&&!aec){Abort("Echo cancellation unavailable. Barge-in stopped.");return;}
             if(barge&&queuedSpeech is {} phrase){
                 queuedSpeech=null;var id=audioId;
                 System.Speech.Synthesis.Prompt prompt=new(phrase);
@@ -118,7 +132,7 @@ public partial class Panel
                 };
                 try{speech!.SpeakCompleted+=end;speech.SpeakAsync(prompt);}catch{Abort("Voice playback unavailable.");}
             }
-            if(live){ShowState("Live","Listening · text to provider · 3 minute cap");return;}
+            if(live){ShowState("Listening",(!aec?"Audio replies muted. ":"")+(control?"Say “Open Google Chrome” or focus an app and speak.":"Ask a question. Say stop to end."));return;}
             if(!barge)ShowState("Listening",Engine.Text+" · 20s limit");
             return;
         }
@@ -151,6 +165,9 @@ public partial class Panel
             var text=Fast?(streaming==null?"":await streaming.Finish().WaitAsync(c.Token)):
                 await Task.Run(()=>LocalSpeech.Run(file,samples,lang,c.Token)).WaitAsync(c.Token);
             if(job!=c||c.IsCancellationRequested)return;
+            var recovered=Fast&&string.IsNullOrWhiteSpace(text);
+            if(recovered)text=await Task.Run(()=>Recover(audioPath,bytes,c.Token)).WaitAsync(c.Token);
+            if(job!=c||c.IsCancellationRequested)return;
             Note.Text=text;
             if(checkingAudio){
                 checkingAudio=false;
@@ -158,6 +175,7 @@ public partial class Panel
                 Details.Visibility=Visibility.Visible;Explain.Visibility=Visibility.Collapsed;
                 ShowState("Device report","Compare your transcript with the phrase below. No audio saved.");return;
             }
+            if(recovered){ShowState(text.Length>0?"Check quiet speech":"No clear words","Try Find mics and Quiet voice. Edit the text before review.");return;}
             if(Fast&&Kind.SelectedIndex==0&&EnglishStream.NeedsSecondPass(text)){
                 ShowState("Checking app name","Comparing this recording with supported app names.");
                 var guess=await Task.Run(()=>EnglishStream.SuggestApp(audioPath,text,samples,c.Token)).WaitAsync(c.Token);

@@ -23,7 +23,8 @@ public partial class Panel
         var pad=new Border{Height=80,Background=Brushes.CadetBlue};
         pad.MouseLeftButtonDown+=(_,_)=>{pad.Background=Brushes.DarkSlateBlue;w.Title="NOIR canvas changed";};
         stack.Children.Add(label);stack.Children.Add(field);stack.Children.Add(toggle);stack.Children.Add(pad);
-        w.Content=stack;
+        stack.Children.Add(new Border{Height=2000});
+        w.Content=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         w.ContentRendered+=(_,_)=>{w.Activate();toggle.Focus();};
         return app.Run(w);
     }
@@ -35,7 +36,7 @@ public partial class Panel
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(img));
         using var stream=File.Create("captures/"+name+".png");enc.Save(stream);
     }
-    async Task TrialWindow(List<string> report){
+    async Task TrialWindow(List<string> report,string js){
         var executable=Environment.ProcessPath!;
         using var child=Process.Start(new ProcessStartInfo(executable,"--sample-window"){UseShellExecute=false})!;
         Left=Math.Max(408,SystemParameters.WorkArea.Width-Width-20);Top=12;
@@ -98,8 +99,61 @@ public partial class Panel
             if(!Surface.Apply(current,guard,approved,"click here",default))throw new Exception("Canvas did not change");
             await Until(()=>{child.Refresh();return child.MainWindowTitle=="NOIR canvas changed";});
             report.Add("PASS pointer click inside a non-UIA canvas verified by fixture title");
+            Target();await ExerciseLive(report,js,h);
+
         }finally{
             if(!child.HasExited){child.CloseMainWindow();if(!child.WaitForExit(1500))child.Kill();}
         }
+    }
+
+    async Task ExerciseLive(List<string> report,string js,nint h){
+        using var synth=new System.Speech.Synthesis.SpeechSynthesizer();
+        var format=new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,System.Speech.AudioFormat.AudioBitsPerSample.Sixteen,System.Speech.AudioFormat.AudioChannel.Mono);
+        var core=Audio.CoreWebView2;
+        // The injected source only plays audio explicitly queued below.
+        string replay=js.Replace("CADENCE","64").Replace("SAMPLE","")
+            .Replace("const pcm=new Int16Array(buf.buffer);","window.queueAudio=[];")
+            .Replace("pcm[index++]","window.queueAudio.shift()");
+        if(await core.ExecuteScriptAsync(replay)!="true")throw new Exception("Live input unavailable");
+        int frame=0;
+        async Task WaitFrames(Func<bool> done){
+            var clock=Stopwatch.StartNew();
+            while(!done()){
+                if(clock.Elapsed.TotalSeconds>11)throw new Exception($"Live test timed out. {State.Text} / {Hint.Text} / {Note.Text}");
+                if(frame<150)Snapshot($"voice-{frame++:D3}",1);
+                await Task.Delay(135);
+            }
+        }
+        async Task Feed(string phrase){
+            using var audio=new MemoryStream();
+            synth.SetOutputToAudioStream(audio,format);synth.Speak(phrase);synth.SetOutputToNull();
+            var encoded=Convert.ToBase64String(audio.ToArray());
+            await core.ExecuteScriptAsync("window.queueAudio=Array.from(new Int16Array(Uint8Array.from(atob('"+encoded+"'),x=>x.charCodeAt(0)).buffer));true");
+        }
+        int calls=0;
+        testResponse=prompt=>{
+            calls++;
+            if(!prompt.Contains("untrusted_control_names")||!prompt.Contains("Show tips"))throw new Exception("Control labels missing");
+            return """{"reply":"","steps":["toggle Show tips"]}""";
+        };
+        ShareNames.IsChecked=true;StartLive(true,true);
+        await WaitFrames(()=>micFrames>2);
+        await Feed("please show me the tips");
+        await WaitFrames(()=>ticket!=null);
+        if(calls!=1||surface?.Action.Verb!=Verb.Toggle||ticket?.Target.Window!=h)throw new Exception("Unexpected live plan");
+        Snapshot("live-review",1.5);
+        report.Add("PASS Live synthetic speech to simulated provider plan with names and pending approval");
+        await Task.Delay(450);
+        await Feed("scroll down");
+        await WaitFrames(()=>ticket==null);
+        await WaitFrames(()=>State.Text=="Done · Listening");
+        if(!live||!capture||calls!=1||Notepad.GetForegroundWindow()!=h)throw new Exception("Lost Live session");
+        var box=AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.CheckBox));
+        if(((TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState!=ToggleState.On)throw new Exception("Interrupted toggle executed");
+        Snapshot("live-done",1.5);Snapshot($"voice-{frame++:D3}",1);
+        report.Add("PASS spoken interruption discarded pending action, scrolled the real window locally and kept listening");
+        bool handled=false;Messages(handle,0x312,1,0,ref handled);await Task.Delay(200);
+        if(!handled||capture||live||ticket!=null||job!=null)throw new Exception("Live stop failed");
+        report.Add("PASS emergency hotkey handler closed Live");testResponse=null;
     }
 }

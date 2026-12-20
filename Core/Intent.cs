@@ -1,5 +1,5 @@
 namespace Noir;
-public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle, Maximize, Restore, Top, Bottom, Windows, Point }
+public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle, Maximize, Restore, Top, Bottom, Windows, Point, NextTab, PreviousTab }
 public record Intent(Verb Verb,string Arg="")
 {
     // Explicit English conjunctions only. Once dictation begins the rest stays literal.
@@ -28,6 +28,8 @@ public record Intent(Verb Verb,string Arg="")
     }
     public static Intent Parse(string input){
         var s=Guard.Validate(input).Trim();var normalized=s.TrimEnd('.','۔','?').ToLowerInvariant();
+        if(normalized is "next tab" or "switch to the next tab")return new(Verb.NextTab);
+        if(normalized is "previous tab" or "switch to the previous tab")return new(Verb.PreviousTab);
         if(normalized is "maximize window" or "maximise window")return new(Verb.Maximize);
         if(normalized=="restore window")return new(Verb.Restore);
         if(normalized is "list windows" or "show windows")return new(Verb.Windows);

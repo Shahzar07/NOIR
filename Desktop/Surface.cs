@@ -43,10 +43,34 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         var docs=browser?Find(root,ControlType.Document).Select(d=>Id(d)+":"+Name(d)+":"+(d.TryGetCurrentPattern(ValuePattern.Pattern,out var value)?((ValuePattern)value).Current.Value:"")):Array.Empty<string>();
         return string.Join("|",tabs.Concat(docs));
     }
+    public static string[] Labels(nint h,CancellationToken ct){
+        Must(h!=0&&Notepad.GetForegroundWindow()==h&&IsWindowEnabled(h));
+        var root=E.FromHandle(h);using var p=Process.GetProcessById(root.Current.ProcessId);
+        Must(p.Id!=Environment.ProcessId&&!Protected(p.ProcessName.ToLowerInvariant()));
+        var focus=E.FocusedElement;
+        Must(focus!=null&&!focus.Current.IsPassword&&Belongs(focus,root));
+        var labels=new List<string>();
+        foreach(var element in Find(root,ControlType.Button,ControlType.CheckBox,ControlType.TabItem,ControlType.ComboBox,ControlType.Edit,ControlType.Hyperlink,ControlType.MenuItem)){
+            ct.ThrowIfCancellationRequested();string name=Name(element);
+            if(name.Length is 0 or >52||name.Any(char.IsDigit)||name.Contains('@')||name.Contains('/')||name.Contains(':'))continue;
+            try{Intent.SafeField(name,element.Current.AutomationId,false,true,true,true);}catch(InvalidOperationException){continue;}
+            if(element.Current.ControlType==ControlType.Edit&&(!element.TryGetCurrentPattern(ValuePattern.Pattern,out var value)||((ValuePattern)value).Current.Value!=""))continue;
+            labels.Add(element.Current.LocalizedControlType+" "+name);
+            if(labels.Count>=28)break;
+        }
+        Must(h==Notepad.GetForegroundWindow()&&Same(focus!,E.FocusedElement)&&!focus!.Current.IsPassword);
+        return labels.Distinct().ToArray();
+    }
     public static Surface Observe(Intent action,CancellationToken ct){
         var h=Notepad.GetForegroundWindow();
         Must(h!=0&&IsWindowEnabled(h));
         var root=E.FromHandle(h);var pid=root.Current.ProcessId;
+        if(pid==Environment.ProcessId&&action.Verb==Verb.Launch){
+            var path=Launch.Locate(action.Arg);
+            using var self=Process.GetCurrentProcess();
+            Must(root.Current.Name=="NOIR"&&Notepad.GetForegroundWindow()==h);
+            return new(new Target(h,pid,self.StartTime.Ticks,h,Id(root),path,true,true),"Open "+action.Arg,root,action);
+        }
         Must(pid!=Environment.ProcessId,"Focus the other application before reviewing.");
         using var p=Process.GetProcessById(pid);
         string app=p.ProcessName.ToLowerInvariant();
@@ -114,6 +138,15 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                     title+="|"+dest.Id+"|"+dest.StartTime.Ticks;
                 }
                 break;
+            case Verb.NextTab:case Verb.PreviousTab:
+                var tabs=Find(root,ControlType.TabItem);
+                var active=Unique(tabs.Where(Selected));
+                var parent=TreeWalker.RawViewWalker.GetParent(active);
+                var peers=tabs.Where(e=>Same(TreeWalker.RawViewWalker.GetParent(e),parent)).ToList();
+                Must(peers.Count>1,"No adjacent accessible tab.");
+                int step=action.Verb==Verb.NextTab?1:-1;
+                node=peers[(peers.IndexOf(active)+step+peers.Count)%peers.Count];
+                Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);break;
             case Verb.Tab:
                 node=Unique(Find(root,ControlType.TabItem).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
                 Must(!Selected(node),"That tab is already selected.");
@@ -199,7 +232,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 var box=Pattern<TogglePattern>(node,TogglePattern.Pattern);
                 var prior=box.Current.ToggleState;Must(current.Label.EndsWith("currently "+prior,StringComparison.Ordinal));Check();box.Toggle();
                 verify=()=>box.Current.ToggleState==(prior==ToggleState.On?ToggleState.Off:ToggleState.On);break;
-            case Verb.Select:
+            case Verb.Select:case Verb.NextTab:case Verb.PreviousTab:
             case Verb.Tab:
                 var tab=Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);Check();tab.Select();verify=()=>Selected(node);break;
             case Verb.Focus:
