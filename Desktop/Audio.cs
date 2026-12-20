@@ -136,7 +136,15 @@ public partial class Panel
                 checkingAudio=false;
                 ShowState("Device check",$"Peak {samples.Select(x=>Math.Abs(x)).DefaultIfEmpty().Max():P0} · decode {timer.ElapsedMilliseconds} ms. Compare with ‘The blue train arrives at ten’.");return;
             }
-            if(text!=""&&Kind.SelectedIndex==0&&Instant.IsChecked==true&&Notepad.GetForegroundWindow()!=handle&&Intent.TryCommand(text,out _)){
+            if(Fast&&Kind.SelectedIndex==0&&EnglishStream.NeedsSecondPass(text)){
+                ShowState("Checking app name","A second local English model is checking the audio.");
+                var guess=await Task.Run(()=>EnglishStream.SuggestApp(audioPath,text,samples,c.Token)).WaitAsync(c.Token);
+                if(job!=c||c.IsCancellationRequested)return;
+                if(guess!=null)Note.Text=guess;
+                ShowState("Check the app name",guess==null?"Unclear app. Edit the command before review.":$"First heard “{text}”. Check the second reading, then press Ctrl + Shift + Enter to review.");
+                return;
+            }
+            if(text!=""&&Kind.SelectedIndex==0&&Instant.IsChecked==true&&Notepad.GetForegroundWindow()!=handle&&Intent.CanReview(text)){
                 job=null;Busy(false);Review();return;
             }
             ShowState(text==""?"Try again":"Review transcript",$"{timer.ElapsedMilliseconds} ms after endpoint · Edit before Ctrl + Shift + Enter.");

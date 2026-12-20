@@ -18,6 +18,21 @@ public sealed class EnglishStream
             return english;
         }
     }
+    // Re-decode only unresolved short app requests. Never use fuzzy aliases or act on the correction.
+    public static bool NeedsSecondPass(string first){
+        var line=first.Trim().ToLowerInvariant();
+        return (line.StartsWith("open ")||line.StartsWith("launch "))&&line.Split(' ').Length<=4
+            &&!line.Contains(" then ")&&!Intent.CanReview(line);
+    }
+    public static async Task<string?> SuggestApp(string root,string first,float[] pcm,CancellationToken ct){
+        if(!NeedsSecondPass(first))return null;
+        try{
+            var candidate=await LocalSpeech.Run(Path.Combine(root,"tiny.en.bin"),pcm,"en",ct).ConfigureAwait(false);
+            if(Intent.TryCommand(candidate,out var command)&&command?.Verb==Verb.Launch)
+                return "open "+command.Arg;
+        }catch(OperationCanceledException){throw;}catch{ /* Preserve the first transcript if the local model is unavailable. */ }
+        return null;
+    }
     public static void Warm(string root)=>Load(root);
     readonly Channel<byte[]> queue=Channel.CreateBounded<byte[]>(new BoundedChannelOptions(330){SingleReader=true});
     readonly Task<string> result;

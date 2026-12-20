@@ -24,7 +24,9 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
     static E[] Find(E root,params ControlType[] kinds){
         var terms=kinds.Select(k=>(Condition)new PropertyCondition(E.ControlTypeProperty,k)).ToArray();
         var condition=terms.Length==1?terms[0]:new OrCondition(terms);
-        return root.FindAll(TreeScope.Descendants,condition).Cast<E>().Take(350).Where(CanSee).ToArray();
+        var found=root.FindAll(TreeScope.Descendants,condition);
+        Must(found.Count<=1000,"Too many controls for a reliable match. Narrow the view.");
+        return found.Cast<E>().Where(CanSee).ToArray();
     }
     static T Pattern<T>(E e,AutomationPattern p) where T:class{
         if(!e.TryGetCurrentPattern(p,out var obj))throw new InvalidOperationException("This control does not expose the required accessibility action.");
@@ -95,13 +97,13 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 }
                 break;
             case Verb.Tab:
-                node=Unique(Find(root,ControlType.TabItem).Where(e=>Intent.Match(Name(e),action.Arg)));
+                node=Unique(Find(root,ControlType.TabItem).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
                 Must(!Selected(node),"That tab is already selected.");
                 Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);
                 break;
             case Verb.Focus:
                 node=Unique(Find(root,ControlType.Edit,ControlType.Hyperlink,ControlType.Button,ControlType.ComboBox,ControlType.TreeItem,ControlType.ListItem,ControlType.Document,ControlType.DataItem)
-                    .Where(e=>e.Current.IsKeyboardFocusable&&Intent.Match(Name(e),action.Arg)));
+                    .Where(e=>e.Current.IsKeyboardFocusable&&Intent.Match(e.Current.Name,action.Arg)));
                 break;
             case Verb.Insert:
                 Must(node.Current.ControlType==ControlType.Edit&&CanSee(node)&&node.Current.HasKeyboardFocus,"Focus a labeled, empty text input.");
@@ -165,7 +167,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 verify=()=>group.Current.ExpandCollapseState==(expand?ExpandCollapseState.Expanded:ExpandCollapseState.Collapsed);break;
             case Verb.Toggle:
                 var box=Pattern<TogglePattern>(node,TogglePattern.Pattern);
-                var prior=box.Current.ToggleState;Check();box.Toggle();
+                var prior=box.Current.ToggleState;Must(current.Label.EndsWith("currently "+prior,StringComparison.Ordinal));Check();box.Toggle();
                 verify=()=>box.Current.ToggleState==(prior==ToggleState.On?ToggleState.Off:ToggleState.On);break;
             case Verb.Select:
             case Verb.Tab:

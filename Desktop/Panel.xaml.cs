@@ -27,13 +27,13 @@ public partial class Panel : Window
     Ticket? ticket;
     Surface? surface;
     (long Window,string Id)? focusedStep;
-    void ModeChanged(object sender,RoutedEventArgs e){if(ticket!=null||steps!=null)Abort("Mode changed. Review again.");}
+    void ModeChanged(object sender,RoutedEventArgs e){completedCommand=false;if(ticket!=null||steps!=null)Abort("Mode changed. Review again.");}
     CancellationTokenSource? job;
     SpeechRecognitionEngine? rec;
     SpeechSynthesizer? speech;
     string heard="";
     long began;
-    bool hotkeys,finishing;
+    bool hotkeys,finishing,completedCommand;
     public bool ShortcutsReady=>hotkeys;
     nint handle,inFlight;
     System.Drawing.Point pointer;
@@ -62,7 +62,7 @@ public partial class Panel : Window
         watch.Tick+=(_,_)=>{
             if(capture&&Environment.TickCount64-audioStart>(live?180000:22000)){Abort("Audio time limit reached.");return;}
             if(rec!=null&&Environment.TickCount64-began>=20000){EndVoice();return;}
-            if(inFlight!=0&&(Notepad.GetForegroundWindow()!=inFlight||!GetCursorPos(out var currentPoint)||currentPoint!=pointer||OtherInput())){Abort("Takeover detected. Check the target before continuing.");return;}
+            if(inFlight!=0&&((inFlight!=-1&&Notepad.GetForegroundWindow()!=inFlight)||!GetCursorPos(out var currentPoint)||currentPoint!=pointer||OtherInput())){Abort("Takeover detected. Check the target before continuing.");return;}
             if(ticket is {} t && (Notepad.GetForegroundWindow()!=t.Target.Window||Environment.TickCount64-t.Time>=30000||
                 !GetCursorPos(out var p)||pointer!=p||OtherInput()))Abort("Approval cleared. Review the target again.");
         };
@@ -88,7 +88,7 @@ public partial class Panel : Window
     void ScreenHelp(object sender,RoutedEventArgs e)=>ShowState("Screen","Focus the target and press Ctrl + Shift + F8. Review the image before sharing.");
     void ShowState(string state,string hint){State.Text=state;Hint.Text=hint;}
     void ClearApproval(){ticket=null;surface=null;gate.Stop();}
-    void Edited(object sender,RoutedEventArgs e){if(ticket!=null||steps!=null){steps=null;ClearApproval();ShowState("Changed","Review the edited preview again.");}}
+    void Edited(object sender,RoutedEventArgs e){completedCommand=false;if(ticket!=null||steps!=null){steps=null;ClearApproval();ShowState("Changed","Review the edited preview again.");}}
     void MovePanel(object sender,MouseButtonEventArgs e){if(e.LeftButton==MouseButtonState.Pressed)DragMove();}
     void Minimize(object sender,RoutedEventArgs e){Cancel();WindowState=WindowState.Minimized;ShowState("Paused","Restore NOIR to continue.");}
     void Quit(object sender,RoutedEventArgs e)=>Close();
@@ -116,6 +116,7 @@ public partial class Panel : Window
         if(capture){Post("finish");return;}
         if(rec!=null){EndVoice();return;}
         if(job!=null||WindowState==WindowState.Minimized)return;
+        if(completedCommand&&Kind.SelectedIndex==0)Note.Clear();
         if(!string.IsNullOrWhiteSpace(Note.Text)){ShowState("Preview kept","Clear the existing preview before starting a new recording.");return;}
         Cancel();
         try{
@@ -148,7 +149,9 @@ public partial class Panel : Window
         ShowState("Checking","Reading the active accessibility tree locally.");
         try{
             string text=Guard.Validate(Note.Text);
-            var intent=steps?.Next??(Kind.SelectedIndex==0?Intent.Parse(text):new Intent(Verb.Insert,text));
+            var local=steps==null&&Kind.SelectedIndex==0?Intent.Sequence(text):null;
+            if(local is {Length:>1})steps=new Steps(local);
+            var intent=steps?.Next??local?.Single()??new Intent(Verb.Insert,text);
             var original=Notepad.GetForegroundWindow();
             var found=await Task.Run(()=>Surface.Observe(intent,c.Token)).WaitAsync(c.Token);
             if(original!=found.Key.Window)throw new InvalidOperationException("Window changed during review.");
@@ -157,7 +160,7 @@ public partial class Panel : Window
             Explain.Visibility=Visibility.Collapsed;Details.Visibility=steps==null?Visibility.Collapsed:Visibility.Visible;
             if(intent.Verb==Verb.Inspect){
                 Details.Text=found.Label[..Math.Min(1650,found.Label.Length)];Details.Visibility=Explain.Visibility=Visibility.Visible;
-                ShowState("Window snapshot","Local accessibility labels only. Reinspect after changes.");return;
+                completedCommand=true;ShowState("Window snapshot","Local accessibility labels only. Reinspect after changes.");return;
             }
             var target=found.Key;
             if(steps!=null&&intent.Verb==Verb.Insert&&focusedStep is {} expected&&(target.Window!=expected.Window||target.Runtime!=expected.Id)){
@@ -166,15 +169,15 @@ public partial class Panel : Window
             if(job!=c)return;
             if(!GetCursorPos(out pointer)||Notepad.GetForegroundWindow()!=target.Window)throw new InvalidOperationException("Focus changed. Review again.");
             surface=found;ticket=gate.Preview(target,intent.Verb==Verb.Insert?intent.Arg:text,Environment.TickCount64);
-            if(steps!=null){Details.Text=steps.Describe();Details.ScrollToHome();}
+            if(steps!=null){Details.Text=steps.Describe();if(steps.Index>=3)Details.ScrollToEnd();else Details.ScrollToHome();}
             ShowState("Confirm action",$"{found.Label} · PID {target.Pid} · 30s."+(steps!=null&&intent.Verb==Verb.Insert?" Insert: "+intent.Arg:""));
-        }catch(Exception ex){if(job==c)ShowState("Blocked",Reason(ex));}
+        }catch(Exception ex){if(job==c){steps=null;focusedStep=null;ShowState("Blocked",Reason(ex));}}
         finally{if(job==c){inFlight=0;job=null;Busy(false);}c.Dispose();}
     }
     async void Confirm(){
         if(ticket is not {} t)return;
         if(!GetCursorPos(out var p)||p!=pointer||OtherInput()){Abort("Input changed. Review again.");return;}
-        inFlight=surface!.Action.Verb is Verb.Window or Verb.Launch?0:(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
+        inFlight=surface!.Action.Verb is Verb.Window or Verb.Launch?-1:(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
         ShowState("Acting","Rechecking the target and verifying the action.");
         try{
             bool verified=await Task.Run(()=>Surface.Apply(target,gate,t,text,c.Token)).WaitAsync(c.Token);
@@ -192,6 +195,7 @@ public partial class Panel : Window
                 steps=null;
             }
             if(target.Action.Verb==Verb.Click){ShowState("View changed","Check the new window title and page. NOIR will not repeat the click.");return;}
+            completedCommand=Kind.SelectedIndex==0;
             ShowState("Verified",target.Label+" · Confirmed by readback.");
             Say("Done. I verified the result.");
         }catch{if(job==c)steps=null;if(job==c)ShowState("Unverified","Target changed or editor unavailable. Inspect the target before continuing. No retry.");}

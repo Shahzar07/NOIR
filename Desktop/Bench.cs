@@ -66,10 +66,11 @@ static class Bench
                 if(!snap.Label.Contains(id))throw new InvalidOperationException("Unexpected inspection title");
             });
             void Act(Intent intent){
-                Active();var surface=Surface.Observe(intent,ct.Token);
+                Active();var clock=Stopwatch.StartNew();var surface=Surface.Observe(intent,ct.Token);
                 if(surface.Key.Window!=window||surface.Key.Pid!=p.Id)throw new InvalidOperationException();
                 var gate=new Guard();var ticket=gate.Preview(surface.Key,intent.Arg,Environment.TickCount64);Active();
                 if(!Surface.Apply(surface,gate,ticket,intent.Arg,ct.Token))throw new InvalidOperationException();
+                report.Add($"{intent.Verb} observe through verification {clock.Elapsed.TotalMilliseconds:F1} ms (automated consent)");
             }
             foreach(bool all in new[]{false,true}){
                 Active();
@@ -80,12 +81,24 @@ static class Bench
             var initial=Observation.Sample(window,false);
             Measure(Path.GetFileName(exe)+" watch sample",6,()=>{if(!Observation.Sample(window,false).SameWindow(initial))throw new Exception("Watch lost target");});
             try{Observation.Sample(0,false);throw new Exception("Invalid handle accepted");}catch(InvalidOperationException){}
-            var plan=new Steps(Intelligence.ParsePlan("[\"focus NOIR sample\",\"type Local test\"]"));
+            var plan=new Steps(Intent.Sequence("focus NOIR sample then type Local test"));
             while(plan.Active){Act(plan.Next);plan.Complete(true);}
             report.Add("PASS two-step focus and fill");
             try{Surface.Observe(new(Verb.Insert,"second"),ct.Token);}
             catch(InvalidOperationException){
-                Act(new(Verb.Toggle,"Show tips"));report.Add("PASS checkbox readback");
+                var toggle=new Intent(Verb.Toggle,"Show tips");
+                var old=Surface.Observe(toggle,ct.Token);
+                var check=new Guard();
+                var stale=check.Preview(old.Key,toggle.Arg,Environment.TickCount64);
+                Act(toggle);report.Add("PASS checkbox readback");
+                try{Surface.Apply(old,check,stale,toggle.Arg,ct.Token);throw new Exception("Stale toggle accepted");}
+                catch(InvalidOperationException){report.Add("PASS rejected stale checkbox approval");}
+                var fresh=Surface.Observe(toggle,ct.Token);
+                var denied=check.Preview(fresh.Key,toggle.Arg,Environment.TickCount64);
+                check.Stop();
+                try{Surface.Apply(fresh,check,denied,toggle.Arg,ct.Token);throw new Exception("Stopped toggle accepted");}
+                catch(InvalidOperationException){report.Add("PASS rejected cancelled checkbox approval");}
+                if(Surface.Observe(toggle,ct.Token).Key!=fresh.Key)throw new Exception("Unexpected change after cancellation");
                 Act(new(Verb.Click,"Demo view"));report.Add("PASS invoke changed browser title");
                 var changed=Observation.Sample(window,false);
                 if(!changed.SameWindow(initial)||changed.Caption==initial.Caption)throw new Exception("Watch missed title");
@@ -106,7 +119,7 @@ static class Bench
         string[] commands={"scroll down","scroll up","open calculator","open notepad","open file explorer","open chrome","open edge","focus project note","type hello world","inspect window"};
         report.Add("Synthetic speech voice "+synth.Voice.Name);
         foreach(int snr in new[]{0,15}){
-            int correct=0,parsed=0;var random=new Random(2026);
+            int correct=0,parsed=0,revised=0;var random=new Random(2026);
             var times=new List<double>();
             foreach(var phrase in commands){
                 stream.Position=0;stream.SetLength(0);
@@ -127,9 +140,17 @@ static class Bench
                 string heard=rec.Finish().GetAwaiter().GetResult();times.Add(timer.Elapsed.TotalMilliseconds);
                 if(heard==phrase)correct++;
                 if(Intent.TryCommand(heard,out var cmd)&&cmd==Intent.Parse(phrase))parsed++;
-                else report.Add($"Miss {phrase} -> {heard}");
+                else {
+                    report.Add($"Miss {phrase} -> {heard}");
+                    var pcm=Enumerable.Range(0,data.Length/2).Select(i=>BitConverter.ToInt16(data,i*2)/32768f).ToArray();
+                    var guess=Task.Run(()=>EnglishStream.SuggestApp(root,heard,pcm,default)).GetAwaiter().GetResult();
+                    if(guess!=null){
+                        report.Add($"Manual review suggestion {guess} after {timer.Elapsed.TotalMilliseconds:F0} ms total");
+                        if(Intent.Parse(guess)==Intent.Parse(phrase))revised++;
+                    }
+                }
             }
-            report.Add($"{(snr==0?"Clean":"15 dB uniform noise")} exact words {correct}/{commands.Length}, matching intent {parsed}/{commands.Length}, batch p50 {P(times,.5):F1} ms p95 {P(times,.95):F1} ms");
+            report.Add($"{(snr==0?"Clean":"15 dB uniform noise")} exact words {correct}/{commands.Length}, matching intent {parsed}/{commands.Length}, correct extra suggestions {revised}, first pass batch p50 {P(times,.5):F1} ms p95 {P(times,.95):F1} ms");
             if(snr==0&&parsed==0)throw new Exception("No command recognized");
         }
     }

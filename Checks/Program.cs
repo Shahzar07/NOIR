@@ -54,6 +54,15 @@ foreach(var (request,verb) in new[]{("open calculator",Verb.Launch),("launch Goo
     Test(Intent.Parse(request).Verb==verb,request);
 foreach(var forbidden in new[]{"open cmd","launch example.exe","open https://example.org","click Send message","toggle Enable sharing","select Buy now","click Confirm","click OK"})
     Refused(()=>Intent.Parse(forbidden),"block "+forbidden);
+var commands=Intent.Sequence("focus Project note, and then type first then second");
+Test(commands.Length==2&&commands[0]==new Intent(Verb.Focus,"Project note")&&commands[1]==new Intent(Verb.Insert,"first then second"),"English chain preserves literal dictation");
+Test(Intent.Sequence("type hello then open calculator").Length==1,"dictation is never reinterpreted");
+Test(Intent.Sequence("open file explorer then select Music").Length==2,"local launch and selection plan");
+foreach(var phrase in new[]{"inspect then open chrome","open chrome then delete files","click Home then type text","scroll up then scroll up then scroll up then scroll up then scroll up then scroll up then scroll up"})
+    Test(!Intent.CanReview(phrase),"reject entire chain "+phrase);
+Test(EnglishStream.NeedsSecondPass("open crow")&&EnglishStream.NeedsSecondPass("open it"),"recheck unclear launch with audio");
+Test(!EnglishStream.NeedsSecondPass("open chrome")&&!EnglishStream.NeedsSecondPass("open chrome then click Send")&&!EnglishStream.NeedsSecondPass("type open edge"),"no re-decoding dictation, plans or valid commands");
+Test(await EnglishStream.SuggestApp("missing","open it",new float[16000],default)==null,"never guess a launch from silence");
 var sw=Stopwatch.StartNew();
 for(int i=0;i<100000;i++){a=g.Preview(t,text,i);if(!g.Consume(a,t,text,i+1))throw new Exception();}
 Console.WriteLine($"{n} checks passed. 100,000 synthetic gate cycles in {sw.Elapsed.TotalMilliseconds:F1} ms. Synthetic test only.");

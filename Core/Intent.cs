@@ -2,6 +2,27 @@ namespace Noir;
 public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle }
 public record Intent(Verb Verb,string Arg="")
 {
+    // Explicit English conjunctions only. Once dictation begins the rest stays literal.
+    public static Intent[] Sequence(string input){
+        var remaining=Guard.Validate(input).Trim();
+        var items=new List<Intent>();
+        while(true){
+            var split=System.Text.RegularExpressions.Regex.Match(remaining,@"(?i),? +(?:and +)?then +");
+            if(!split.Success||remaining.StartsWith("type ",StringComparison.OrdinalIgnoreCase)){
+                items.Add(Parse(remaining));break;
+            }
+            items.Add(Parse(remaining[..split.Index]));
+            remaining=remaining[(split.Index+split.Length)..].Trim();
+            if(items.Count>=6)throw new InvalidOperationException("Limit local requests to six steps.");
+        }
+        if(items.Count>1&&items.Any(a=>a.Verb==Verb.Inspect||a.Arg.Contains('\n')||a.Arg.Length>500)
+            ||items.SkipLast(1).Any(a=>a.Verb==Verb.Click))
+            throw new InvalidOperationException("Use inspection alone and clicks last. Keep each step under 500 characters.");
+        return items.ToArray();
+    }
+    public static bool CanReview(string input){
+        try{Sequence(input);return true;}catch(InvalidOperationException){return false;}
+    }
     public static bool TryCommand(string input,out Intent? command){
         try{command=Parse(input);return true;}catch(InvalidOperationException){command=null;return false;}
     }
