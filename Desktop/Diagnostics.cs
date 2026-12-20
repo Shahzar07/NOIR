@@ -10,9 +10,12 @@ internal static class Diagnostics
 {
     [DllImport("user32",CharSet=CharSet.Unicode)] internal static extern nint CreateWindowEx(int ex,string cls,string title,uint style,int x,int y,int w,int h,nint parent,nint menu,nint module,nint data);
     [DllImport("user32")] internal static extern bool DestroyWindow(nint hwnd);
+    [DllImport("winmm.dll")]static extern uint waveInGetNumDevs();
+    [DllImport("winmm.dll")]static extern uint waveOutGetNumDevs();
     public static int Run()
     {
-        var lines=new List<string>{"NOIR 0.2 / local Windows checks",Environment.OSVersion.ToString()};
+        var lines=new List<string>{"NOIR 0.3 / local Windows checks",Environment.OSVersion.ToString()};
+        lines.Add($"WinMM input devices {waveInGetNumDevs()}, output devices {waveOutGetNumDevs()}");
         int failures=0;
         void Check(string label,Func<bool> test){
             try{if(test()){lines.Add("PASS  "+label);return;}}catch(Exception e){label+=" ("+e.GetType().Name+")";}

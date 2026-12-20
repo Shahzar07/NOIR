@@ -17,7 +17,7 @@ function simulation(delayed=false){
    createScriptProcessor(){return pump={connect(){},disconnect(){}}}
  },btoa};
  vm.runInNewContext(fs.readFileSync(require.resolve('../Desktop/audio/ui/voice.js'),'utf8'),context);
- return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id)=>handler({data:{action,id,auto:true}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
+ return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id,live=false)=>handler({data:{action,id,live,auto:true}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
 }
 const turn=()=>new Promise(r=>setImmediate(r));
 test("no passive mic; explicit start requests AEC and NS, voice ends on silence",async()=>{
@@ -35,4 +35,28 @@ test("stop discards pending audio",async()=>{
 test("late microphone consent is cancelled",async()=>{
  const m=simulation(true);m.send("start",1);m.send("stop",2);m.release();await turn();
  assert.equal(m.stopCount(),1);assert.deepEqual(m.events.map(e=>e.type),["ready"]);
+});
+test("partial transcription while speaking and two separate live utterances",async()=>{
+ const m=simulation();m.send("start",4,true);await turn();
+ for(let j=0;j<2;j++){
+   for(let i=0;i<34;i++)m.audio(.05);
+   assert.equal(m.events.at(-1).type,"partial");
+   for(let i=0;i<15;i++)m.audio(0);
+ }
+ assert.equal(m.events.filter(e=>e.type==="voice").length,2);
+ assert.equal(m.events.filter(e=>e.type==="final").length,2);
+ assert.equal(m.stopCount(),0);m.send("stop",5);assert.equal(m.stopCount(),1);
+});
+test("silent live channel does not generate turns",async()=>{
+ const m=simulation();m.send("start",8,true);await turn();
+ for(let i=0;i<550;i++)m.audio(0);
+ assert.deepEqual(m.events.map(e=>e.type),["ready","listening"]);
+ m.send("stop",9);
+});
+test("stop during speech drops all future chunks",async()=>{
+ const m=simulation();m.send("start",2,true);await turn();
+ for(let i=0;i<34;i++)m.audio(.05);
+ m.send("stop",3);const count=m.events.length;
+ for(let i=0;i<400;i++)m.audio(.05);
+ assert.equal(m.events.length,count);
 });

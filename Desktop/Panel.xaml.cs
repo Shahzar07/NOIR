@@ -23,7 +23,7 @@ public partial class Panel : Window
     readonly DispatcherTimer watch=new(){Interval=TimeSpan.FromMilliseconds(60)};
     Ticket? ticket;
     Surface? surface;
-    void ModeChanged(object sender,RoutedEventArgs e){if(ticket!=null)Abort("Mode changed. Review again.");}
+    void ModeChanged(object sender,RoutedEventArgs e){if(ticket!=null||steps!=null)Abort("Mode changed. Review again.");}
     CancellationTokenSource? job;
     SpeechRecognitionEngine? rec;
     SpeechSynthesizer? speech;
@@ -36,12 +36,12 @@ public partial class Panel : Window
     [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32")] static extern short GetAsyncKeyState(int key);
     public Panel(){
-        InitializeComponent();Loaded+=InitAudio;
+        InitializeComponent();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
         SourceInitialized+=(_,_)=>{
             handle=new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(handle).AddHook(Messages);
             hotkeys=Notepad.RegisterHotKey(handle,1,0x4005,88)&&Notepad.RegisterHotKey(handle,2,0x4006,32)&&
-                    Notepad.RegisterHotKey(handle,3,0x4006,13)&&Notepad.RegisterHotKey(handle,4,0x4006,89);
+                    Notepad.RegisterHotKey(handle,3,0x4006,13)&&Notepad.RegisterHotKey(handle,4,0x4006,89)&&Notepad.RegisterHotKey(handle,5,0x4006,119);
             if(!hotkeys){
                 Unregister();Voice.IsEnabled=false;
                 ShowState("Shortcut conflict","Close the conflicting app and restart NOIR. Dictation and insertion disabled.");
@@ -54,7 +54,7 @@ public partial class Panel : Window
         };
         Closed+=(_,_)=>{watch.Stop();Unregister();Cancel();speech?.Dispose();};
         watch.Tick+=(_,_)=>{
-            if(capture&&Environment.TickCount64-audioStart>22000){Abort("Audio time limit reached.");return;}
+            if(capture&&Environment.TickCount64-audioStart>(live?180000:22000)){Abort("Audio time limit reached.");return;}
             if(rec!=null&&Environment.TickCount64-began>=20000){EndVoice();return;}
             if(inFlight!=0&&(Notepad.GetForegroundWindow()!=inFlight||!GetCursorPos(out var currentPoint)||currentPoint!=pointer||OtherInput())){Abort("Takeover detected. Check the target before continuing.");return;}
             if(ticket is {} t && (Notepad.GetForegroundWindow()!=t.Target.Window||Environment.TickCount64-t.Time>=30000||
@@ -68,32 +68,36 @@ public partial class Panel : Window
             if(GetAsyncKeyState(k)<0)return true;
         }return false;
     }
-    void Unregister(){for(int i=1;i<=4;i++)Notepad.UnregisterHotKey(handle,i);}
+    void Unregister(){for(int i=1;i<=5;i++)Notepad.UnregisterHotKey(handle,i);}
     nint Messages(nint hwnd,int msg,nint w,nint l,ref bool handled){
-        if(msg!=0x312||!hotkeys||WindowState==WindowState.Minimized)return 0;
+        if(msg!=0x312||!hotkeys||(WindowState==WindowState.Minimized&&w!=1))return 0;
         handled=true;
         if(w==1)Abort("Stopped. Check the target if an insertion was already dispatched.");
         else if(w==2&&Voice.IsEnabled)Toggle(this,new RoutedEventArgs());
         else if(w==3&&job==null&&rec==null&&!capture)Review();
+        else if(w==5)Vision();
         else if(w==4&&ticket!=null)Confirm();
         return 0;
     }
+    void ScreenHelp(object sender,RoutedEventArgs e)=>ShowState("Screen","Focus the target and press Ctrl + Shift + F8. Review the image before sharing.");
     void ShowState(string state,string hint){State.Text=state;Hint.Text=hint;}
     void ClearApproval(){ticket=null;surface=null;gate.Stop();}
-    void Edited(object sender,RoutedEventArgs e){if(ticket!=null){ClearApproval();ShowState("Changed","Review the edited preview again.");}}
+    void Edited(object sender,RoutedEventArgs e){if(ticket!=null||steps!=null){steps=null;ClearApproval();ShowState("Changed","Review the edited preview again.");}}
     void MovePanel(object sender,MouseButtonEventArgs e){if(e.LeftButton==MouseButtonState.Pressed)DragMove();}
     void Minimize(object sender,RoutedEventArgs e){Cancel();WindowState=WindowState.Minimized;ShowState("Paused","Restore NOIR to continue.");}
     void Quit(object sender,RoutedEventArgs e)=>Close();
     void Clear(object sender,RoutedEventArgs e){Abort("Preview cleared.");Note.Clear();Details.Clear();Details.Visibility=Explain.Visibility=Visibility.Collapsed;}
     void StopClick(object sender,RoutedEventArgs e)=>Abort("Stopped. Check the target if an insertion was already dispatched.");
     void Cancel(){
+        StopLive();steps=null;checkingAudio=false;
         inFlight=0;ClearApproval();job?.Cancel();job=null;
         try{speech?.SpeakAsyncCancelAll();}catch{}
         CloseMic();Busy(false);
     }
     void Abort(string msg){Cancel();ShowState("Paused",msg);}
     void Busy(bool value){
-        Note.IsReadOnly=value; Login.IsEnabled=!value; Explain.IsEnabled=Generate.IsEnabled=!value&&plan.Ready;
+        Note.IsReadOnly=value; Login.IsEnabled=!value; Explain.IsEnabled=Generate.IsEnabled=!value&&Available;
+        TestDevices.IsEnabled=!value;Live.IsEnabled=live||!value;Route.IsEnabled=AskButton.IsEnabled=PlanButton.IsEnabled=See.IsEnabled=ApiPanel.IsEnabled=!value;
         Models.IsEnabled=!value;Voice.IsEnabled=!value&&hotkeys;Mode.IsEnabled=Kind.IsEnabled=LanguageMode.IsEnabled=!value;
     }
     void CloseMic(){
@@ -102,6 +106,7 @@ public partial class Panel : Window
         Mic.Text="MIC OFF  ·  LOCAL";Mic.Foreground=Brushes.LightGreen;Voice.Content="Dictate";finishing=false;
     }
     void Toggle(object sender,RoutedEventArgs e){
+        if(live){Abort("Conversation ended.");return;}
         if(capture){Post("finish");return;}
         if(rec!=null){EndVoice();return;}
         if(job!=null||WindowState==WindowState.Minimized)return;
@@ -133,17 +138,17 @@ public partial class Panel : Window
     }
     async void Review(){
         if(WindowState==WindowState.Minimized)return;
-        Cancel();var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
+        var pending=steps;Cancel();steps=pending;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(6));Busy(true);
         ShowState("Checking","Reading the active accessibility tree locally.");
         try{
             string text=Guard.Validate(Note.Text);
-            var intent=Kind.SelectedIndex==0?Intent.Parse(text):new Intent(Verb.Insert,text);
+            var intent=steps?.Next??(Kind.SelectedIndex==0?Intent.Parse(text):new Intent(Verb.Insert,text));
             var original=Notepad.GetForegroundWindow();
             var found=await Task.Run(()=>Surface.Observe(intent,c.Token)).WaitAsync(c.Token);
             if(original!=found.Key.Window)throw new InvalidOperationException("Window changed during review.");
             if(job!=c)return;
 
-            Details.Visibility=Explain.Visibility=Visibility.Collapsed;
+            Explain.Visibility=Visibility.Collapsed;Details.Visibility=steps==null?Visibility.Collapsed:Visibility.Visible;
             if(intent.Verb==Verb.Inspect){
                 Details.Text=found.Label[..Math.Min(1650,found.Label.Length)];Details.Visibility=Explain.Visibility=Visibility.Visible;
                 ShowState("Window snapshot","Local accessibility labels only. Reinspect after changes.");return;
@@ -152,45 +157,51 @@ public partial class Panel : Window
             if(job!=c)return;
             if(!GetCursorPos(out pointer)||Notepad.GetForegroundWindow()!=target.Window)throw new InvalidOperationException("Focus changed. Review again.");
             surface=found;ticket=gate.Preview(target,intent.Verb==Verb.Insert?intent.Arg:text,Environment.TickCount64);
-            ShowState("Confirm action",$"{found.Label} · PID {target.Pid} · 30s. Mouse movement cancels.");
+            if(steps!=null){Details.Text=steps.Describe();Details.ScrollToHome();}
+            ShowState("Confirm action",$"{found.Label} · PID {target.Pid} · 30s."+(steps!=null&&intent.Verb==Verb.Insert?" Insert: "+intent.Arg:""));
         }catch(Exception ex){if(job==c)ShowState("Blocked",Reason(ex));}
         finally{if(job==c){inFlight=0;job=null;Busy(false);}c.Dispose();}
     }
     async void Confirm(){
         if(ticket is not {} t)return;
         if(!GetCursorPos(out var p)||p!=pointer||OtherInput()){Abort("Input changed. Review again.");return;}
-        inFlight=(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
+        inFlight=surface!.Action.Verb==Verb.Window?0:(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
         ShowState("Acting","Rechecking the target and verifying the action.");
         try{
             bool verified=await Task.Run(()=>Surface.Apply(target,gate,t,text,c.Token)).WaitAsync(c.Token);
             if(job!=c)return;
-            if(!verified){ShowState("Unverified","Check the target before continuing. No retry.");return;}
+            if(!verified){steps=null;ShowState("Unverified","Check the target before continuing. No retry.");return;}
             inFlight=0;job=null;Busy(false);
+            if(steps!=null){
+                steps.Complete(true);Details.Text=steps.Describe();
+                if(steps.Active){ShowState("Step verified","Focus the next target and press Ctrl + Shift + Enter to recheck.");return;}
+                steps=null;
+            }
             ShowState("Verified",target.Label+" · Confirmed by readback.");
             Say("Done. I verified the result.");
-        }catch{if(job==c)ShowState("Unverified","Target changed or editor unavailable. Inspect the target before continuing. No retry.");}
+        }catch{if(job==c)steps=null;if(job==c)ShowState("Unverified","Target changed or editor unavailable. Inspect the target before continuing. No retry.");}
         finally{if(job==c){inFlight=0;job=null;Busy(false);}c.Dispose();}
     }
     static string Reason(Exception e)=>e switch{
         OperationCanceledException=>"Timed out. No automatic retry.",
         InvalidOperationException when e.Source=="Core"||e.Source=="NOIR"=>e.Message,
         _=>"Operation unavailable. Check the focused editor, connection or account permissions."};
-    void Disconnect(object sender,RoutedEventArgs e){plan.Local();Cancel();Models.ItemsSource=null;Models.Visibility=Visibility.Collapsed;ShowState("Local","Session token cleared. Revoke access in ChatGPT settings to remove the grant.");}
+    void Disconnect(object sender,RoutedEventArgs e){plan.Local();Cancel();ApiKey.Clear();Models.ItemsSource=null;Models.Visibility=Visibility.Collapsed;ShowState("Local","Session token cleared. Revoke access in ChatGPT settings to remove the grant.");}
     void Connect(object sender,RoutedEventArgs e)=>Cloud(true);
     void Draft(object sender,RoutedEventArgs e)=>Cloud(false);
     void ExplainClick(object sender,RoutedEventArgs e)=>Cloud(false,true);
     async void Cloud(bool login,bool explain=false){
-        if(explain&&MessageBox.Show(this,Details.Text,"Send these labels to OpenAI?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(explain&&MessageBox.Show(this,Details.Text,$"Send these labels to {Selected}?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         Cancel();var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(login?150:35));Busy(true);
-        ShowState(login?"Connecting":"Drafting",login?"Finish authorization in your browser.":"Sending preview text to the selected ChatGPT model.");
+        ShowState(login?"Connecting":"Drafting",login?"Finish authorization in your browser.":"Sending text to your selected provider.");
         try{
             if(login){
                 var next=new Plan();var models=await next.Connect(c.Token);
                 if(job!=c)return;
                 plan.Local();plan=next;Models.ItemsSource=models;Models.SelectedIndex=0;Models.Visibility=Visibility.Visible;
                 ShowState("Connected","Select a model and press Draft to submit the text above.");
-            }else if(Models.SelectedItem is Model m){
-                var text=await plan.Draft(m,explain?Details.Text:Note.Text,c.Token,explain);
+            }else if(Available){
+                var text=await Ask(explain?Purpose.Explain:Purpose.Draft,explain?Details.Text:Note.Text,c.Token);
                 if(explain){if(job==c){Explain.Visibility=Visibility.Collapsed;Details.Text=text;ShowState("Explanation","AI interpretation only. No action taken.");}return;}
                 if(job==c){Kind.SelectedIndex=1;Note.Text=text;ShowState("Draft ready","Review before inserting. Nothing has been written.");}
             }

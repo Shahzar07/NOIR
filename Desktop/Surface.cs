@@ -6,6 +6,7 @@ namespace Noir;
 
 internal record Surface(Target Key,string Label,E Node,Intent Action,double Scroll=-1,bool Native=false)
 {
+    [DllImport("user32")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32")] static extern bool IsWindowEnabled(nint h);
     [DllImport("user32")] static extern nint GetAncestor(nint h,int flag);
     static void Must(bool value,string reason="Target changed or unsupported. Inspect again."){
@@ -64,13 +65,22 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 var names=controls.Select(e=>e.Current.ControlType.ProgrammaticName.Split('.').Last()+" · "+Name(e)).Distinct().Take(40);
                 label+="\nFocused · "+focus!.Current.LocalizedControlType+" "+Name(focus)+"\n"+string.Join("\n",names);
                 break;
+            case Verb.Window:
+                node=Unique(E.RootElement.FindAll(TreeScope.Children,new PropertyCondition(E.ControlTypeProperty,ControlType.Window))
+                    .Cast<E>().Where(e=>e.Current.ProcessId!=pid&&e.Current.ProcessId!=Environment.ProcessId&&CanSee(e)&&Intent.Match(e.Current.Name,action.Arg)));
+                using(var dest=Process.GetProcessById(node.Current.ProcessId)){
+                    Must(dest.ProcessName.ToLowerInvariant() is "msedge" or "chrome" or "firefox" or "notepad" or "explorer" or "code" or "winword" or "excel" or "powerpnt" or "calc" or "calculatorapp","Unsupported destination. Focus it manually.");
+                    Must(node.Current.NativeWindowHandle!=0);
+                    title+="|"+dest.Id+"|"+dest.StartTime.Ticks;
+                }
+                break;
             case Verb.Tab:
                 node=Unique(Find(root,ControlType.TabItem).Where(e=>Intent.Match(Name(e),action.Arg)));
                 Must(!Selected(node),"That tab is already selected.");
                 Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);
                 break;
             case Verb.Focus:
-                node=Unique(Find(root,ControlType.Edit,ControlType.Hyperlink,ControlType.Button,ControlType.ComboBox)
+                node=Unique(Find(root,ControlType.Edit,ControlType.Hyperlink,ControlType.Button,ControlType.ComboBox,ControlType.TreeItem,ControlType.ListItem,ControlType.Document,ControlType.DataItem)
                     .Where(e=>e.Current.IsKeyboardFocusable&&Intent.Match(Name(e),action.Arg)));
                 break;
             case Verb.Insert:
@@ -105,6 +115,12 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         var current=Observe(original.Action,ct);var node=current.Node;
         Must(gate.Consume(ticket,current.Key,text,Environment.TickCount64));
         var h=(nint)current.Key.Window;
+        if(current.Action.Verb==Verb.Window){
+            var dest=(nint)node.Current.NativeWindowHandle;
+            Must(Notepad.GetForegroundWindow()==h&&IsWindowEnabled(dest)&&Intent.Match(node.Current.Name,current.Action.Arg));
+            ct.ThrowIfCancellationRequested();
+            return SetForegroundWindow(dest)&&Notepad.GetForegroundWindow()==dest&&Same(node,E.FromHandle(dest));
+        }
         void Check(){ct.ThrowIfCancellationRequested();Must(Notepad.GetForegroundWindow()==h&&IsWindowEnabled(h)&&CanSee(node)&&Inside(node,E.FromHandle(h)));ct.ThrowIfCancellationRequested();}
         Check();
         Func<bool> verify;

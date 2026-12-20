@@ -1,5 +1,5 @@
 <Window xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf" x:Class="Noir.Panel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="NOIR" Width="382" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize" Topmost="True" Background="Transparent" Foreground="#F4F4FB" FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
+ Title="NOIR" Width="416" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize" Topmost="True" Background="Transparent" Foreground="#F4F4FB" FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
  <Window.Resources>
  <Style TargetType="Button">
   <Setter Property="Background" Value="#282933"/><Setter Property="Foreground" Value="#F8F8FC"/><Setter Property="Padding" Value="13,9"/><Setter Property="Cursor" Value="Hand"/>
@@ -22,7 +22,7 @@
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
      <Path Stroke="#B19BFF" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1,13 V7 M7,18 V2 M13,14 V6 M19,17 V3 M25,12 V8"/>
      <TextBlock Text="N O I R" FontSize="16" FontWeight="Bold" Margin="13,0,0,0"/>
-     <TextBlock Text="  /  DESKTOP" Foreground="#A1A2B6" FontSize="11" VerticalAlignment="Center"/>
+     <TextBlock Text="  /  0.3" Foreground="#A1A2B6" FontSize="11" VerticalAlignment="Center"/>
     </StackPanel>
   </DockPanel>
   <DockPanel><TextBlock x:Name="Mic" DockPanel.Dock="Right" Foreground="#9ADBC7" Text="MIC OFF  ·  LOCAL" FontSize="11" VerticalAlignment="Center"/>
@@ -38,28 +38,43 @@
    <Button Grid.Column="1" Content="Clear" Margin="7,0" Click="Clear"/>
    <Button Grid.Column="2" Content="Stop   Alt + Shift + X" Click="StopClick" Foreground="#FFBDBD"/>
   </Grid>
+  <UniformGrid Columns="4" Margin="0,0,0,8">
+   <Button x:Name="AskButton" Content="Ask" Click="Chat"/>
+   <Button x:Name="Live" Content="Live" Click="ToggleLive" Margin="4,0"/>
+   <Button x:Name="PlanButton" Content="Plan" Click="BuildPlan"/>
+   <Button x:Name="See" Content="Screen" Click="ScreenHelp" Margin="4,0,0,0"/>
+  </UniformGrid>
   <DockPanel>
    <ComboBox DockPanel.Dock="Right" x:Name="Kind" Width="100" SelectedIndex="0" SelectionChanged="ModeChanged" AutomationProperties.Name="Input type"><ComboBoxItem>Command</ComboBoxItem><ComboBoxItem>Text</ComboBoxItem></ComboBox>
    <TextBlock Text="Ctrl + Shift + Enter   Review&#10;Ctrl + Shift + Y          Confirm" Foreground="#BFC0CF" FontSize="12"/>
   </DockPanel>
   <TextBox x:Name="Details" Visibility="Collapsed" Height="98" MaxLength="2000" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#202129" Foreground="White" Padding="6" Margin="0,7,0,0"/>
   <wv:WebView2 x:Name="Audio" Height="1" Width="1" IsHitTestVisible="False" Focusable="False"/>
-  <Expander Header="ChatGPT drafting and voice settings" Margin="0,7,0,0" Foreground="#DAD6F0" x:Name="Settings">
-   <StackPanel Margin="0,10,0,0">
+  <Expander Header="Models, privacy and voice" Margin="0,7,0,0" Foreground="#DAD6F0" x:Name="Settings">
+   <ScrollViewer MaxHeight="255" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,10,8,0">
     <TextBlock Text="Inspect · Scroll down/up · Focus NAME · Switch tab NAME · Type TEXT. Use Text for plain dictation." Margin="0,0,0,6"/>
-    <ComboBox x:Name="Mode" AutomationProperties.Name="Recognition engine" SelectedIndex="0"><ComboBoxItem>Whisper Tiny · speed</ComboBoxItem><ComboBoxItem>Whisper Base · quality</ComboBoxItem><ComboBoxItem>Windows · live dictation</ComboBoxItem></ComboBox>
-    <ComboBox x:Name="LanguageMode" Margin="0,4" AutomationProperties.Name="Whisper language" SelectedIndex="0"><ComboBoxItem>Detect language</ComboBoxItem><ComboBoxItem>English</ComboBoxItem><ComboBoxItem>Urdu</ComboBoxItem></ComboBox>
+    <ComboBox x:Name="Mode" AutomationProperties.Name="Recognition engine" SelectedIndex="0"><ComboBoxItem>Whisper Tiny · speed</ComboBoxItem><ComboBoxItem>Whisper Base · quality</ComboBoxItem><ComboBoxItem>Windows · live dictation</ComboBoxItem><ComboBoxItem>Whisper Small · multilingual</ComboBoxItem></ComboBox>
+    <ComboBox x:Name="LanguageMode" Margin="0,4" AutomationProperties.Name="Whisper language" SelectedIndex="0"><ComboBoxItem>Detect language</ComboBoxItem><ComboBoxItem>English</ComboBoxItem><ComboBoxItem>Urdu</ComboBoxItem><ComboBoxItem>Urdu + English · experimental</ComboBoxItem></ComboBox>
     <CheckBox x:Name="AutoEnd" Foreground="White" Content="Finish after a pause · Whisper" IsChecked="True"/>
     <CheckBox x:Name="Interrupt" Foreground="White" Content="Listen during replies to interrupt · Whisper"/>
     <CheckBox x:Name="Speak" Content="Speak verified results" Foreground="White" IsChecked="True"/>
+    <Button x:Name="TestDevices" Click="DeviceCheck" Content="Test speaker and microphone locally" Margin="0,4"/>
     <TextBlock x:Name="Engine" Foreground="#B7B7C9" Margin="0,6"/>
-    <TextBlock Foreground="#B7B7C9" Text="Draft sends the preview. Explain sends the visible snapshot labels to OpenAI. Uses eligible plan allowance or permitted credits. No API key fallback."/>
+    <CheckBox x:Name="AllDisplays" Foreground="White" Content="Screen preview includes all monitors"/>
+    <TextBlock Foreground="#B7B7C9" Text="Ctrl + Shift + F8 previews one screenshot. Ask, Plan and Draft send preview text. Live sends final transcripts. API usage is billed separately." Margin="0,6"/>
+    <ComboBox x:Name="Route" SelectionChanged="ChangeRoute" SelectedIndex="0" AutomationProperties.Name="AI provider"><ComboBoxItem>ChatGPT plan</ComboBoxItem><ComboBoxItem>OpenAI API</ComboBoxItem><ComboBoxItem>Claude API</ComboBoxItem></ComboBox>
+    <StackPanel x:Name="ApiPanel" Visibility="Collapsed">
+     <TextBlock Text="API key · session only" Margin="0,5"/>
+     <PasswordBox x:Name="ApiKey" AutomationProperties.Name="API key" Padding="4"/>
+     <TextBlock Text="Exact API model ID" Margin="0,5"/>
+     <TextBox x:Name="ApiModel" AutomationProperties.Name="API model ID" Padding="4"/>
+    </StackPanel>
     <Button x:Name="Login" Content="Continue with ChatGPT" Click="Connect" Background="White" Foreground="Black" Margin="0,9,0,6"/>
     <ComboBox x:Name="Models" AutomationProperties.Name="ChatGPT model" MinHeight="26" Visibility="Collapsed"/>
-    <Button x:Name="Explain" Content="Send snapshot labels to ChatGPT to explain" Visibility="Collapsed" Click="ExplainClick" Margin="0,5,0,0"/>
+    <Button x:Name="Explain" Content="Explain snapshot labels" Visibility="Collapsed" Click="ExplainClick" Margin="0,5,0,0"/>
     <DockPanel Margin="0,6,0,0"><Button DockPanel.Dock="Right" Content="Disconnect" Click="Disconnect" Margin="6,0,0,0"/>
-    <Button x:Name="Generate" Content="Draft with ChatGPT" Click="Draft" IsEnabled="False"/></DockPanel>
-   </StackPanel>
+    <Button x:Name="Generate" Content="Draft with AI" Click="Draft" IsEnabled="False"/></DockPanel>
+   </StackPanel></ScrollViewer>
   </Expander>
  </StackPanel>
  </Border>

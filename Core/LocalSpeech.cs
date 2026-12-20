@@ -14,10 +14,11 @@ public sealed class LocalSpeech
         try{
             if(!loaded.TryGetValue(file,out var factory)){
                 using var fs=File.OpenRead(file);
-                if(Convert.ToHexString(await SHA256.HashDataAsync(fs,ct))!=(Path.GetFileName(file)=="tiny.bin"?Tiny:Hash))throw new InvalidDataException("Invalid model");
+                if(Convert.ToHexString(await SHA256.HashDataAsync(fs,ct))!=(Path.GetFileName(file) switch{"tiny.bin"=>Tiny,"small.bin"=>"AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB",_=>Hash}))throw new InvalidDataException("Invalid model");
                 factory=loaded[file]=WhisperFactory.FromPath(file);
             }
-            var builder=factory.CreateBuilder().WithThreads(Math.Clamp(Environment.ProcessorCount-1,1,6)).WithNoContext().WithLanguage(lang);
+            var builder=factory.CreateBuilder().WithThreads(Math.Clamp(Environment.ProcessorCount-1,1,6)).WithNoContext().WithLanguage(lang=="mix"?"ur":lang);
+            if(lang=="mix")builder.WithPrompt("اردو اور English میں بات کریں۔ Chrome, Edge, Windows, email, project, NOIR.");
             using var processor=builder.Build();
             var lines=new List<string>();
             await foreach(var segment in processor.ProcessAsync(samples,ct))lines.Add(segment.Text.Trim());

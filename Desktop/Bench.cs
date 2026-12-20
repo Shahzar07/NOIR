@@ -71,7 +71,15 @@ static class Bench
                 var gate=new Guard();var ticket=gate.Preview(surface.Key,intent.Arg,Environment.TickCount64);Active();
                 if(!Surface.Apply(surface,gate,ticket,intent.Arg,ct.Token))throw new InvalidOperationException();
             }
-            Act(new(Verb.Focus,"NOIR sample"));Act(new(Verb.Insert,"Local test"));
+            foreach(bool all in new[]{false,true}){
+                Active();
+                var image=ScreenShot.Grab(window,all);
+                if(image.Length<1000||image[0]!=255||image[1]!=216)throw new Exception("JPEG capture failed");
+                report.Add("PASS "+(all?"desktop":"window")+" in-memory JPEG");
+            }
+            var plan=new Steps(Intelligence.ParsePlan("[\"focus NOIR sample\",\"type Local test\"]"));
+            while(plan.Active){Act(plan.Next);plan.Complete(true);}
+            report.Add("PASS two-step focus and fill");
             try{Surface.Observe(new(Verb.Insert,"second"),ct.Token);}
             catch(InvalidOperationException){return;}
             throw new Exception("Non-empty field allowed");

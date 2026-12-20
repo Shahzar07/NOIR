@@ -10,7 +10,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 namespace Noir;
 public record Model(string Slug,string Name) { public override string ToString()=>Name; }
-public sealed class Plan
+public sealed partial class Plan
 {
     const string auth="https://auth.openai.com", api="https://api.openai.com/v1";
     static readonly HttpClient http = new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(20)};

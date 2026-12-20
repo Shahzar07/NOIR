@@ -13,24 +13,29 @@ function detector(){
 if(typeof module!=="undefined")module.exports=detector;
 else{
 const post=(type,extra={})=>window.chrome.webview.postMessage({type,id,...extra});
-let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,playback;
+let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,live=false,talking=false;
+function reset(){frames=[];detect=detector();talking=false}
 function close(){
  active=false;
  stream?.getTracks().forEach(t=>t.stop());stream=null;
  pump?.disconnect();source?.disconnect();pump=source=null;
- if(ctx)ctx.close().catch(()=>{});ctx=null;frames=[];
+ if(ctx)ctx.close().catch(()=>{});ctx=null;reset();
+}
+function encode(blocks){
+ let n=blocks.reduce((s,f)=>s+f.length,0),out=new Int16Array(n),i=0;
+ for(const block of blocks)for(const v of block)out[i++]=Math.round(Math.max(-1,Math.min(1,v))*32767);
+ let bytes=new Uint8Array(out.buffer),str="";
+ for(let j=0;j<bytes.length;j+=8192)str+=String.fromCharCode(...bytes.subarray(j,j+8192));
+ return btoa(str);
 }
 function finish(){
  if(!active)return;
- let n=frames.reduce((s,f)=>s+f.length,0),out=new Int16Array(n),i=0;
- for(const block of frames)for(const v of block)out[i++]=Math.round(Math.max(-1,Math.min(1,v))*32767);
- close();
- let bytes=new Uint8Array(out.buffer),str="";
- for(let j=0;j<bytes.length;j+=8192)str+=String.fromCharCode(...bytes.subarray(j,j+8192));
- post("final",{pcm:btoa(str)});
+ const pcm=encode(frames);
+ if(live)reset();else close();
+ post("final",{pcm});
 }
 async function start(key){
- close();id=key;detect=detector();
+ close();id=key;
  try{
   const input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   if(key!==id){input.getTracks().forEach(t=>t.stop());return}
@@ -47,15 +52,17 @@ async function start(key){
     const pcm=e.inputBuffer.getChannelData(0).slice();
     frames.push(pcm);
     const result=detect(Math.sqrt(pcm.reduce((a,x)=>a+x*x,0)/pcm.length),pcm.length/16000);
-    if(result==="voice")post("voice");
-    if((result==="end"&&auto)||frames.length>=312)finish();
+    if(result==="voice"){talking=true;post("voice")}
+    if(live&&!talking&&frames.length>7)frames.shift();
+    if((result==="end"&&auto)||frames.length>=312){finish();return}
+    if(talking&&frames.length%32===0&&result!=="end")post("partial",{pcm:encode(frames.slice(-112))});
   };
   source.connect(pump);pump.connect(ctx.destination);
   post("listening",{aec:settings.echoCancellation===true,ns:settings.noiseSuppression===true});
  }catch{if(id===key){close();post("failed")}}
 }
 window.chrome.webview.addEventListener("message",({data:m})=>{
- if(m.action==="start"){auto=m.auto;start(m.id)}
+ if(m.action==="start"){auto=m.auto;live=!!m.live;start(m.id)}
  if(m.action==="stop"){id=m.id;close()}
  if(m.action==="finish"&&m.id===id)finish();
 });

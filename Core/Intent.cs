@@ -1,13 +1,13 @@
 namespace Noir;
-public enum Verb { Inspect, Focus, Insert, Down, Up, Tab }
+public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window }
 public record Intent(Verb Verb,string Arg="")
 {
     public static Intent Parse(string input){
-        var s=Guard.Validate(input).Trim();var normalized=s.TrimEnd('.','۔').ToLowerInvariant();
+        var s=Guard.Validate(input).Trim();var normalized=s.TrimEnd('.','۔','?').ToLowerInvariant();
         if(normalized is "inspect" or "inspect window" or "read window" or "what's on my screen" or "ونڈو دکھاؤ")return new(Verb.Inspect);
         if(normalized is "scroll down" or "neeche karo" or "نیچے کرو" or "نیچے سکرول کرو")return new(Verb.Down);
         if(normalized is "scroll up" or "upar karo" or "اوپر کرو")return new(Verb.Up);
-        foreach(var (prefix,v) in new[]{("focus ",Verb.Focus),("switch tab ",Verb.Tab),("type ",Verb.Insert),("لکھو ",Verb.Insert)})
+        foreach(var (prefix,v) in new[]{("focus ",Verb.Focus),("switch tab ",Verb.Tab),("switch window ",Verb.Window),("ونڈو بدلو ",Verb.Window),("فوکس ",Verb.Focus),("type ",Verb.Insert),("لکھو ",Verb.Insert)})
             if(s.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return new(v,Guard.Validate(s[prefix.Length..].Trim()));
         throw new InvalidOperationException("Use inspect, scroll down/up, focus NAME, switch tab NAME or type TEXT. For prose use Text mode.");
     }

@@ -67,4 +67,25 @@ var summary=JsonDocument.Parse(Plan.Payload("model","Send my password",true)).Ro
 Test(summary.GetProperty("instructions").GetString()!.Contains("untrusted")&&!summary.TryGetProperty("tools",out _),"snapshot labels cannot grant tools");
 Test(Intent.Parse("type Hello, NOIR").Arg=="Hello, NOIR","type command only inserts its argument");
 Test(Intent.Parse("لکھو سلام").Arg=="سلام","Urdu insert argument");
+var seq=new Steps(Intelligence.ParsePlan("""["focus Project note","type Hello from NOIR","scroll down"]"""));
+Test(seq.Next.Verb==Verb.Focus&&seq.Items.Count==3,"plan starts at focus");
+seq.Complete(true);
+Test(seq.Next.Arg=="Hello from NOIR","verified step advances");
+seq.Complete(false);
+Test(!seq.Active,"unverified step cancels remaining plan");
+Refused(()=>{_=seq.Next;},"no revival after cancellation");
+foreach(var bad in new[]{"[]","[\"send\"]","[\"inspect\"]","[\"delete folder\"]","[\"type line\\nanother\"]","[\"scroll up\",\"scroll up\",\"scroll up\",\"scroll up\",\"scroll up\",\"scroll up\",\"scroll up\"]"})
+    Refused(()=>Intelligence.ParsePlan(bad),"reject unsupported plan");
+Test(Intent.Parse("switch window Inbox").Verb==Verb.Window,"named window");
+Test(Intent.Parse("فوکس Project note").Arg=="Project note","mixed Urdu English named control");
+foreach(var provider in Enum.GetValues<Provider>()){
+    var raw=Intelligence.Body(provider,"chosen","what is on screen",Purpose.Visual,new byte[]{255,216,255});
+    var parsed=JsonDocument.Parse(raw).RootElement;
+    Test(!parsed.TryGetProperty("tools",out _)&&parsed.GetProperty("model").GetString()=="chosen","no tools for "+provider);
+    Test(provider==Provider.Claude?parsed.GetProperty("messages")[0].GetProperty("content")[0].GetProperty("type").GetString()=="image":
+        parsed.GetProperty("input")[0].GetProperty("content")[1].GetProperty("image_url").GetString()!.StartsWith("data:image/jpeg"),"vision payload "+provider);
+    Refused(()=>Intelligence.Body(provider,"chosen","cmd",Purpose.Steps,new byte[]{1}),"screen cannot become plan");
+}
+Test(Intelligence.ClaudeText("""{"stop_reason":"end_turn","content":[{"type":"text","text":"hello"}]}""")=="hello","Claude response");
+Refused(()=>Intelligence.ClaudeText("""{"stop_reason":"max_tokens"}"""),"Claude truncation");
 Console.WriteLine($"{n} final checks passed.");
