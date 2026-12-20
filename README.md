@@ -1,6 +1,6 @@
 # NOIR 0.2.0 | Windows x64 preview
 
-This is a supervised accessibility and voice preview. It is unsigned, and this package was cross-compiled on Linux. Windows execution, real browser interactions, device audio, workspace eligibility and Windows latency remain unverified. Do not use for confidential, destructive or financial tasks. Do not disable Windows protections.
+This is a supervised accessibility and voice preview. It is unsigned, and this package was cross-compiled on Linux. See TEST-RESULTS.txt for hosted Windows checks. Physical microphones, real speaker echo, everyday browser use and account eligibility remain unverified. Do not use for confidential, destructive or financial tasks. Do not disable Windows protections.
 
 ## Start on Windows 11 x64
 

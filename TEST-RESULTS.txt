@@ -1,4 +1,4 @@
-NOIR 0.2 Linux test evidence. Windows results pending. Timings are not end-to-end.
+NOIR 0.2 Linux test evidence. Hosted Windows results below. Timings are not end-to-end.
 PASS 1  valid mixed-language approval
 PASS 2  single use
 PASS 3  reject changed Target { Window = 45, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
@@ -100,3 +100,78 @@ t2 (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
 Whisper run 1 | 11.00s audio | 6951ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
 Whisper run 2 | 11.00s audio | 5325ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
 Whisper run 3 | 11.00s audio | 5104ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+
+
+Additional Linux probe, Google FLEURS ur_pk test sample 2005, 4.32 seconds
+One recording only. Every transcript contained mistakes. Neither model is validated for Urdu commands.
+Base Urdu 51.16s, Base automatic 72.65s, Tiny Urdu 2.36s, Tiny automatic 35.27s.
+The automatic outputs used unreliable romanization. With this sample both Base attempts exceeded the UI's 45 second timeout. These direct engine calls ran without the UI timeout. Review every transcript.
+
+Windows Server 2025 GitHub-hosted tests, no physical devices or personal credentials.
+These are isolated checks of source-built versions, not measurements of end-to-end desktop performance.
+All speech timings are offline decoding for the same 11-second English recording. The English smoke assertion checks a keyword. The event and noise tests use synthetic inputs.
+
+https://github.com/Shahzar07/NOIR/actions/runs/50588477734
+windows-check.txt
+NOIR 0.2 / local Windows checks
+Microsoft Windows NT 10.0.26100.0
+PASS  Panel and global shortcuts (close other NOIR instances first)
+PASS  Windows dictation grammar loads (no microphone opened)
+PASS  Speech synthesis to memory
+PASS  UI Automation sees a private test editor
+PASS  Unicode insertion and readback in a private test editor
+These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
+browser-results.txt
+OS Microsoft Windows NT 10.0.26100.0 logical processors 4
+UIA handle and process n=100 p50=2.52 ms p95=2.85 ms
+Native insertion and verification n=100 p50=0.06 ms p95=0.15 ms
+PASS real native EDIT
+FAILED Chrome fixture InvalidOperationException
+msedge.exe accessibility inspection n=10 p50=77.18 ms p95=87.39 ms
+PASS Edge fixture
+Process CPU 953 ms / peak working set 59.5 MiB
+tiny-results.txt
+Whisper run 1 | 11.00s audio | 2536ms
+Whisper run 2 | 11.00s audio | 2053ms
+Whisper run 3 | 11.00s audio | 1880ms
+70 final checks passed.
+base-results.txt
+Whisper run 1 | 11.00s audio | 5019ms
+Whisper run 2 | 11.00s audio | 4097ms
+Whisper run 3 | 11.00s audio | 4095ms
+70 final checks passed.
+
+https://github.com/Shahzar07/NOIR/actions/runs/50588679947
+windows-check.txt
+NOIR 0.2 / local Windows checks
+Microsoft Windows NT 10.0.26100.0
+PASS  Panel and global shortcuts (close other NOIR instances first)
+PASS  Windows dictation grammar loads (no microphone opened)
+PASS  Speech synthesis to memory
+PASS  UI Automation sees a private test editor
+PASS  Unicode insertion and readback in a private test editor
+These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
+browser-results.txt
+OS Microsoft Windows NT 10.0.26100.0 logical processors 4
+UIA handle and process n=100 p50=5.15 ms p95=5.80 ms
+Native insertion and verification n=100 p50=0.09 ms p95=0.18 ms
+PASS real native EDIT
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 455 ms
+chrome.exe accessibility inspection n=10 p50=95.56 ms p95=127.27 ms
+PASS Chrome fixture
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 602 ms
+msedge.exe accessibility inspection n=10 p50=110.49 ms p95=186.50 ms
+PASS Edge fixture
+Process CPU 1984 ms / peak working set 63.4 MiB
+tiny-results.txt
+Whisper run 1 | 11.00s audio | 3301ms
+Whisper run 2 | 11.00s audio | 2331ms
+Whisper run 3 | 11.00s audio | 2313ms
+70 final checks passed.
+base-results.txt
+Whisper run 1 | 11.00s audio | 6184ms
+Whisper run 2 | 11.00s audio | 5067ms
+Whisper run 3 | 11.00s audio | 5085ms
+70 final checks passed.
