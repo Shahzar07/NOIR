@@ -11,6 +11,9 @@ namespace Noir;
 public partial class Panel : Window
 {
     [STAThread] public static void Main(string[] args){
+#if VOICE_FIXTURE
+        if(args.Contains("--voice-fixture")){Environment.ExitCode=RunVoiceFixture();return;}
+#endif
         if(args.Contains("--self-test")){Environment.ExitCode=Diagnostics.Run();return;}
         if(args.Contains("--benchmark")){Environment.ExitCode=Bench.Run(false);return;}
         if(args.Contains("--browser-fixtures")&&Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){Environment.ExitCode=Bench.Run(true);return;}

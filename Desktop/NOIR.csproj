@@ -5,4 +5,4 @@
 <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><Version>0.3.0</Version>
 </PropertyGroup>
 <ItemGroup><ProjectReference Include="../Core/Core.csproj"/><PackageReference Include="System.Speech" Version="10.0.0"/></ItemGroup>
-<ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58"/><Content Include="audio/**" CopyToOutputDirectory="PreserveNewest"/></ItemGroup></Project>
+<ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58"/><Content Include="audio/**" CopyToOutputDirectory="PreserveNewest"/></ItemGroup><PropertyGroup Condition="'$(VoiceFixture)'=='true'"><DefineConstants>$(DefineConstants);VOICE_FIXTURE</DefineConstants></PropertyGroup><ItemGroup Condition="'$(VoiceFixture)'=='true'"><Compile Include="../Checks/windows/VoiceFixture.cs"/></ItemGroup></Project>

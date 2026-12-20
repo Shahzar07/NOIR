@@ -36,6 +36,15 @@ jobs:
           $browser = Start-Process publish/NOIR.exe -ArgumentList '--browser-fixtures' -PassThru -Wait
           Get-Content windows-check.txt, browser-results.txt
           if ($native.ExitCode -or $browser.ExitCode) { throw "See Windows reports for failed or unavailable checks" }
+      - name: Integrated WebView2 synthetic input
+        shell: pwsh
+        run: |
+          dotnet publish Desktop -c Release -r win-x64 -p:VoiceFixture=true --self-contained true -o fixture
+          if ($LASTEXITCODE) { throw "Fixture build failed" }
+          $voice = Start-Process fixture/NOIR.exe -ArgumentList '--voice-fixture' -PassThru
+          if (!$voice.WaitForExit(130000)) { throw "Voice fixture timed out" }
+          Get-Content voice-results.txt
+          if ($voice.ExitCode) { throw "Synthetic voice test failed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,4 +55,5 @@ jobs:
             base-results.txt
             small-results.txt
             browser-results.txt
+            voice-results.txt
           retention-days: 7
