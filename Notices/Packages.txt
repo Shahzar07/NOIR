@@ -4,3 +4,11 @@ https://github.com/dotnet/wpf
 Microsoft.IdentityModel (MIT)
 https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Exact dependencies and versions are listed in NOIR.deps.json.
+
+Vosk 0.3.38 and vosk-model-small-en-us-0.15
+https://github.com/alphacep/vosk-api
+https://alphacephei.com/vosk/models
+See Vosk-LICENSE.txt and the model README. Windows runtime libraries bundled
+by the Vosk package include GCC and MinGW-w64 runtime components.
+https://gcc.gnu.org/
+https://www.mingw-w64.org/

@@ -137,7 +137,7 @@ public partial class Panel
                 ShowState("Device check",$"Peak {samples.Select(x=>Math.Abs(x)).DefaultIfEmpty().Max():P0} · decode {timer.ElapsedMilliseconds} ms. Compare with ‘The blue train arrives at ten’.");return;
             }
             if(Fast&&Kind.SelectedIndex==0&&EnglishStream.NeedsSecondPass(text)){
-                ShowState("Checking app name","A second local English model is checking the audio.");
+                ShowState("Checking app name","Comparing this recording with supported app names.");
                 var guess=await Task.Run(()=>EnglishStream.SuggestApp(audioPath,text,samples,c.Token)).WaitAsync(c.Token);
                 if(job!=c||c.IsCancellationRequested)return;
                 if(guess!=null)Note.Text=guess;

@@ -78,7 +78,7 @@ public partial class Panel
                     panel.Note.Clear();panel.BeginAudio();
                     await Until(()=>!panel.capture&&panel.job==null,15);
                     long final=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                    long last=long.Parse(await core.ExecuteScriptAsync("window.loudAt"));
+                    long last=checked((long)System.Text.Json.JsonSerializer.Deserialize<double>(await core.ExecuteScriptAsync("window.loudAt")));
                     if(last<=0||last>final||panel.Note.Text.Length==0||panel.ticket!=null)throw new Exception("Missing audio, text or unexpected ticket");
                     latencies.Add(final-last);
                     if(Intent.TryCommand(panel.Note.Text,out var actual)&&actual==Intent.Parse(phrase))matches++;

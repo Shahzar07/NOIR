@@ -25,9 +25,20 @@ public sealed class EnglishStream
             &&!line.Contains(" then ")&&!Intent.CanReview(line);
     }
     public static async Task<string?> SuggestApp(string root,string first,float[] pcm,CancellationToken ct){
-        if(!NeedsSecondPass(first))return null;
+        if(!NeedsSecondPass(first)||pcm.Length<3200||pcm.Length>16000*5||pcm.All(x=>Math.Abs(x)<.003f))return null;
         try{
-            var candidate=await LocalSpeech.Run(Path.Combine(root,"tiny.en.bin"),pcm,"en",ct).ConfigureAwait(false);
+            var candidate=await Task.Run(()=>{
+                // A constrained vocabulary can force a match. This is a suggestion only.
+                string[] names={"notepad","note pad","calculator","file explorer","chrome","google chrome","edge","microsoft edge"};
+                var grammar=JsonSerializer.Serialize(names.SelectMany(n=>new[]{"open "+n,"launch "+n}).Append("[unk]"));
+                using var recognizer=new Vosk.VoskRecognizer(Load(root),16000f,grammar);
+                var samples=pcm.Select(f=>(short)Math.Clamp(f*32768f,-32768f,32767f)).ToArray();
+                var bytes=new byte[samples.Length*2];Buffer.BlockCopy(samples,0,bytes,0,bytes.Length);
+                ct.ThrowIfCancellationRequested();
+                var done=recognizer.AcceptWaveform(bytes,bytes.Length);
+                ct.ThrowIfCancellationRequested();
+                return Field(done?recognizer.Result():recognizer.FinalResult(),"text");
+            },ct).ConfigureAwait(false);
             if(Intent.TryCommand(candidate,out var command)&&command?.Verb==Verb.Launch)
                 return "open "+command.Arg;
         }catch(OperationCanceledException){throw;}catch{ /* Preserve the first transcript if the local model is unavailable. */ }

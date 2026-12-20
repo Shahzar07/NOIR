@@ -118,6 +118,13 @@ static class Bench
         var format=new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,System.Speech.AudioFormat.AudioBitsPerSample.Sixteen,System.Speech.AudioFormat.AudioChannel.Mono);
         string[] commands={"scroll down","scroll up","open calculator","open notepad","open file explorer","open chrome","open edge","focus project note","type hello world","inspect window"};
         report.Add("Synthetic speech voice "+synth.Voice.Name);
+        foreach(var phrase in new[]{"open google chrome","open microsoft edge"}){
+            stream.Position=0;stream.SetLength(0);synth.SetOutputToAudioStream(stream,format);
+            synth.Speak(phrase);synth.SetOutputToNull();
+            var test=new EnglishStream(root,_=>{});test.Push(stream.ToArray());
+            var transcript=test.Finish().GetAwaiter().GetResult();
+            report.Add($"Separate full-name check {phrase} -> {transcript}, exact intent = {Intent.TryCommand(transcript,out var actual)&&actual==Intent.Parse(phrase)}");
+        }
         foreach(int snr in new[]{0,15}){
             int correct=0,parsed=0,revised=0;var random=new Random(2026);
             var times=new List<double>();

@@ -1,62 +1,76 @@
-# NOIR 0.3.0 | Windows x64 preview
+# NOIR 0.4.0 | English voice and desktop preview
 
-This is a supervised accessibility and voice preview. It is unsigned, and this package was cross-compiled on Linux. See TEST-RESULTS.txt for hosted Windows checks. Physical microphones, real speaker echo, everyday browser use and account eligibility remain unverified. Do not use for confidential, destructive or financial tasks. Do not disable Windows protections.
+NOIR is a supervised Windows x64 assistant. You can issue local voice commands, review a sequence, inspect an app and talk to a connected model. The assistant operates named controls exposed by Windows UI Automation. It cannot operate every app or verify arbitrary clicks.
+
+This preview is unsigned. The downloadable Windows package is cross-compiled with .NET 10. Windows CI separately builds the same source and runs the tests described in TEST-RESULTS.txt. Use disposable examples first. Never disable Windows security to run the preview.
 
 ## Start on Windows 11 x64
 
-1. Extract the entire Windows ZIP. Keep all files together. Run as a normal user. The .NET runtime and three multilingual speech models are included. The Whisper microphone bridge needs Microsoft Edge WebView2 Runtime. Native Whisper may also require the Microsoft Visual C++ x64 runtime and a compatible CPU. If blocked, use the source or ask your administrator.
-2. Close all NOIR instances and run Check Windows.cmd. A report shows which shortcuts, legacy voice components, UI Automation and private edit controls worked. Legacy dictation can fail on PCs with no installed Windows recognizer. This check does not test Whisper capture.
-3. Run Benchmark Windows.cmd for 100 reads of the local UI Automation process ID and 100 native text operations on a private control. The result includes p50, p95, CPU time and process memory. No personal windows are edited. This benchmark excludes recognition, real-world automation and network latency.
-4. Launch NOIR.exe. Drag the header to move the panel. Use the settings expander for models and speech. Test the typed path first. If a shortcut conflict appears, resolve it and restart. Active hotkeys may conflict with other programs.
-5. In Chrome or Edge open the included Practice.html. Keep the page focused. Press Ctrl+Shift+Space to start dictation, then again to finish, or type in the panel and return focus to the page. Choose Command or Text before review.
+1. Extract the entire Windows ZIP to a new directory. Keep all files together. Run as a standard user. The package includes .NET and three English models. Local streaming and Whisper need Microsoft Edge WebView2 Runtime. Native libraries can also require the Microsoft Visual C++ x64 runtime and a compatible CPU. Windows speech is an alternative on machines with an English recognizer installed.
+2. With NOIR closed, run Check Windows.cmd. It checks shortcut registration, Windows speech components and an isolated text control. The optional Benchmark Windows.cmd times 100 native operations and 100 accessibility lookups. Neither uses a real microphone.
+3. Start NOIR.exe. Move the panel by dragging its header. Resolve any shortcut conflict and restart. Under Models, privacy and voice, use Test speaker and microphone locally. The test plays a phrase, opens the default mic with consent and shows peak input, transcript and local decoding time. It replaces any preview. Windows chooses the default input and output devices.
+4. Open Practice.html in Chrome or Edge. Leave the page in front, keep NOIR visible, and press Ctrl+Shift+Space. Say “focus project note then type hello world” and pause. Or type the request into the panel, refocus the page and press Ctrl+Shift+Enter.
+5. Read the action, target and proposed text. Press Ctrl+Shift+Y once for focus. Wait for the next review, check it and press Ctrl+Shift+Y again to insert. Verify the result on the page. Reload the page to reset it. Stop immediately with Alt+Shift+X.
 
-## Work with a provider
+Local commands do not require login. Keep the pointer still while reviewing and confirming. If a result is uncertain, check the target yourself before making another request.
 
-Open Models, privacy and voice. Select ChatGPT plan and Continue with ChatGPT, or choose OpenAI API or Claude API and enter a personal API key plus the exact model ID from your provider. API keys are used in memory for this session and cleared on a route change or Disconnect. No shared key is included. No provider fallback. Model availability and service charges depend on your own account. Claude subscription sign-in is not integrated. An OpenAI API key uses API billing independently from ChatGPT. Configure spending controls with your provider before enabling live mode.
+## Speed and recognition
 
-- **Ask** sends just the preview as a single question. **Draft** requests proposed text. Review the result before inserting it.
-- **Live** asks for explicit consent. It keeps the mic open until Stop, three minutes or ten service requests. Detected speech, including speech from bystanders, becomes text that goes to the selected provider with up to two prior exchanges when space allows. This is conversation only. No raw audio, screen or actions. Live requires reported echo cancellation, Whisper and an installed Windows voice. Interrupt by speaking, or press Alt+Shift+X. Speech during generation requests cancellation. Already submitted work may still be billed. Use a headset and a quiet room. System voice pronunciation depends on the default voice.
-- **Plan** sends the request only. Try “Focus Project note and type Hello from NOIR” on Practice.html. The AI proposes up to six supported actions. Unrecognized formats or unsupported actions stop the plan. Read the full list, focus the target and review and confirm each step separately. After verification review the next step. A changed focus target before insertion cancels the sequence. Always inspect the app name and proposed text. No automatic replan.
-- **Screen** shows shortcut instructions. Put a question in the preview, focus the target, then press Ctrl+Shift+F8. Review the JPEG before sharing. It contains visible pixels in the window rectangle, including anything overlapping it. “Screen preview includes all monitors” captures the virtual desktop instead, up to 48 megapixels, scaled to a 2000 pixel long edge. Close sensitive apps first. There is no OCR masking or guarantee that password fields are hidden. Cancel discards the image. Approving sends that one picture and the question to your selected provider. This needs a vision-capable model. The answer cannot execute actions.
-- **Device check** in settings plays a local phrase, then opens the microphone after consent. Repeat the phrase. Compare what you heard with the transcript and check the peak level and decoding time. No provider connection is needed. A successful device check alone cannot establish echo or interruption quality.
+- English fast stream is the default. NOIR warms the small US English Vosk model, feeds it 16 kHz mono frames while you speak and shows partial text. In the controlled audio test, eight quiet 64 ms frames end a fast utterance after about 512 ms. Real pauses, buffering and noise change the timing. Turn off Finish after a pause for manual dictation endpoints. Live always uses automatic endpoints.
+- A recognized command normally goes directly to review if another app is focused. Turn off Review spoken commands immediately to edit first. Only final transcripts can reach review. An unclear, short open or launch phrase gets a second local reading using the list of supported application names. This can force a wrong match. If it suggests a supported app, NOIR shows the first reading and the proposed correction. Check it and press Ctrl+Shift+Enter before confirming. A suggested correction never creates an approval by itself. Try the full names “Open Google Chrome” or “Open Microsoft Edge”.
+- For longer English dictation try Whisper Base. Whisper Tiny is the lighter alternative. Both use an English-only model, provisional Tiny decoding when possible and a full final decode after roughly a second of quiet. Windows English dictation uses its installed recognizer. Speech modes use the default devices. The v0.3 multilingual speech models are not included in this English release.
+- WebView2 requests noise suppression for background noise, acoustic echo cancellation for playback leakage, and automatic gain. The panel displays reported support. Energy-based voice detection identifies sustained sound and quiet. It cannot isolate a particular speaker. Fans, televisions, other voices and poor microphones can cause missed or false starts. Try headphones and use manual endpoints for long pauses.
 
-## Shortcuts
+## Controls
 
-- Ctrl+Shift+Space toggles listening. Whisper finishes after approximately one second of silence following detected speech when enabled. Maximum about 20 seconds. Clear old text before a new recording.
-- Ctrl+Shift+Enter inspects the foreground window and prepares the action. The window focused at review time is the target. Inspect requires no confirmation because it is read-only.
-- Ctrl+Shift+Y confirms the displayed operation once. Keep the mouse still after review. Movement, detected input or focus loss cancels the pending ticket. It expires after 30 seconds. No automatic retries.
-- Alt+Shift+X or Stop cancels pending work, stops playback and requests microphone closure. It cannot retract an already dispatched edit or network request. Hotkeys use the UI thread and takeover checks poll at 60 ms. Very brief events can be missed. Keep the panel open and watch the target. If a result is uncertain, inspect it manually.
-
-## Try these one at a time
-
-Command mode accepts a small local grammar. Edit speech errors or punctuation before approval.
-
-| Request | Effect |
+| Shortcut or button | Function |
 |---|---|
-| Inspect window | Show local window title, focused role and selected accessibility labels |
-| Focus Project note | Focus an exactly named accessible field on Practice.html |
-| Type Hello from NOIR | Fill a focused empty readable field, then read it back |
-| Scroll down or Scroll up | Move a supported vertical scroll container by one step |
-| Switch window EXACT TITLE | Request focus on a unique visible existing window of a different supported process, including Chrome, Edge, Firefox, Notepad, Explorer, VS Code and selected Office apps |
-| Switch tab NAME | Select a uniquely named accessible tab using its full label |
-| نیچے کرو / اوپر کرو | Scroll down / up |
-| لکھو سلام | Insert the Urdu greeting |
+| Ctrl+Shift+Space | Start or finish one recording, limited to about 20 seconds. After a verified command this starts a fresh request. Otherwise clear the preview first. |
+| Ctrl+Shift+Enter | Review a typed, edited or spoken action in the foreground app. |
+| Ctrl+Shift+Y | Confirm that one preview within 30 seconds. Wait for the next preview before confirming again. |
+| Alt+Shift+X or Stop | Cancel pending operations, request microphone closure, stop watching and stop playback. Already dispatched changes or requests cannot be retracted. |
+| Watch | Start or stop up to ten minutes of visible, local screen observation. Minimizing also ends it. |
+| Ctrl+Shift+F8 | Preview one still image of the foreground window or all displays, then choose whether to send it with your question. |
+| Clear | Stop and remove the visible transcript and output. |
 
-Focus and type are separate actions. Plain Text mode treats the entire preview as proposed content. An empty Windows Notepad document uses a dedicated native editor adapter. To undo, use the target application's own undo if available. Browser support relies on Windows UI Automation in your active session. There is no debugging port, browser extension, saved credential access or simulated pointer click. Only controls exposing the required role and patterns work. Ambiguity, unsupported views, protected apps and stale observations can block an action. Exact label matching is case insensitive. Chromium sometimes omits labels or scroll information. Password flags and label exclusions reduce risk but cannot identify every private field. Some sites react immediately to focus or text changes. Review before approving.
+### Local actions
 
-No arbitrary submit, purchase, deletion, application launching, continuous desktop streaming, arbitrary app scripting, or unattended control. Inspect shows up to 40 accessibility labels in a bounded snapshot and can miss content. Untrusted labels may be misleading. They cannot call the executor.
+In Command mode join up to six supported steps with “then”. Once a type step begins, the rest is literal text. Use Text mode for verbatim insertion. Each change requires a new approval. Review reads the foreground window again, binds the approval to the observed control and checks the result. A changed or unknown result halts the sequence. No automatic retries. To undo, use the target application's undo if supported.
 
-## Speech and privacy
+| Example | Required support |
+|---|---|
+| Inspect window | Read-only title, focus and up to 40 accessibility labels |
+| Open calculator | System Notepad, Calculator, File Explorer Documents or a system installation of Chrome or Edge |
+| Switch window EXACT TITLE | Unique, visible window in another supported process such as Chrome, Edge, Firefox, Notepad, Explorer, VS Code or selected Office apps |
+| Switch tab NAME | Named tab with a selection pattern |
+| Focus Project note | Uniquely named, keyboard-focusable control |
+| Type Hello from NOIR | Focused, labeled, readable and empty editable field or supported blank Notepad editor |
+| Scroll down or scroll up | Accessible vertical scroll container |
+| Select Music | Selectable list, tree, data or radio item |
+| Expand Documents or collapse Documents | Accessible expandable item |
+| Toggle Show tips | Visible checkbox or button with a readable toggle state |
+| Click Demo view | Invokable button, link or menu item. Only a changed window title is reported. Check the actual outcome manually. Use clicks last. |
 
-- Tiny, Base and Small are local quantized Whisper models. In settings choose automatic detection, English, Urdu or experimental mixed Urdu-English. The mixed setting supplies Urdu language guidance with a bilingual vocabulary prompt. A rolling local Tiny pass previews recent speech roughly every two seconds when resources allow. The selected model decodes the complete turn after a pause. Partial transcripts are never submitted as actions. Transcripts can change substantially. The Windows option offers partial transcripts using the first installed System.Speech recognizer. All use default devices. No promise of code-switch accuracy.
-- Whisper requests WebView2 acoustic echo cancellation, automatic gain and noise suppression. Settings show whether the device reports support. Basic energy detection handles pauses and optional interruption. It does not separate speakers. A TV can trigger it.
-- Optional listening during spoken verification is off by default. When on, NOIR opens the microphone for its reply, requires reported echo cancellation, and listens for sustained speech to interrupt playback and start a new transcript. Use a headset. Test with disposable text. The indicator shows capture. No audio files are saved by NOIR.
-- Continue with ChatGPT uses the system browser, OAuth PKCE, a loopback callback, validated ID tokens, granted plan scopes and the account's model catalog. Draft sends the editable preview to the chosen model. Explain sends the inspected labels only after a separate review and confirmation. These labels can include private titles or visible names. The ChatGPT and OpenAI routes request streamed responses with store=false. Claude uses Messages. Only the dedicated Plan mode interprets a restricted list of actions. No API-key fallback. Plan allowances and allowed credits apply.
-- Tokens are session-only. Disconnect and revoke grants in ChatGPT settings as needed. Close NOIR and remove %LOCALAPPDATA%\NOIR to reset the registration ID, hashed subject and WebView profile. Live turns are held in memory during the session. Clear removes visible text. Diagnostic reports in %TEMP% can be removed separately. The WebView runtime may perform its own OS-managed service activity.
+Matching is case-insensitive and exact. Browsers use accessibility support in the current session. Inaccessible views, duplicate labels, large trees, unsupported layouts and protected applications can block a task. NOIR has no shell command mode, coordinate-click fallback or unattended mode. Named controls can have side effects. A sensitive-label blocklist is incomplete, and malicious content can mislabel controls. Never authorize financial, destructive, permission or publishing tasks. Approvals expire on detected changes. Takeover checks poll at 60 ms, so brief input events may be missed. The hotkeys depend on the UI thread.
 
-## Reproduction
+## Screen access and privacy
 
-Source ZIP includes the code, tests and Actions workflow. Model binaries are in the Windows package only. From the source root on Windows with .NET 10 SDK, Node.js and PowerShell, run the following or copy audio/*.bin from the app to Desktop/audio instead of the model download step.
+Watch requires consent and samples the current foreground rectangle or all displays locally about every 900 ms. Choose the scope before enabling Watch. It shows the application, window title, focus and number of image changes, retaining only the latest observation in memory between samples. It pauses for NOIR, blocked apps, password focus or inaccessible windows. A blinking caret can count as a change. This is change detection and accessibility context, with no continuous cloud video or background visual reasoning.
+
+To ask about the screen, enter a question and use Ctrl+Shift+F8, or start Watch, start Live, focus the target and say “screen what am I looking at”. The Live shortcut needs a recent watched sample and recaptures the same window for review. A fresh JPEG preview, scaled to a maximum 1600-pixel long edge, is required before each upload. Only the approved image and question are sent to the selected model. Screen answers cannot issue actions. Other visible windows, notifications or sensitive content may appear. No automatic redaction is guaranteed. Close private apps and inspect the image before sharing.
+
+## Optional connected features
+
+Choose ChatGPT plan and Continue with ChatGPT, or enter a personal OpenAI or Claude API key and the exact model ID. ChatGPT plan usage requires authorization and an eligible model. It uses the system browser, loopback OAuth with PKCE, validated ID tokens and the account's model catalog. API billing is separate. Claude subscription login is not integrated. There is no automatic provider fallback. Set spending limits with your provider. Model access, network speed, quota, image support and service pricing vary.
+
+- Ask sends the preview for a short answer. Draft requests text for editing. Explain sends inspected labels after a separate confirmation. These may contain names and private window titles.
+- Plan sends your request for a proposed list of up to six allowed actions. Inspect each step and control name before confirming. Images and webpage instructions never become an executable plan. A failed step stops the sequence.
+- Live asks before listening for up to three minutes or ten requests. Final detected speech, including possible bystander speech, goes as text with up to two prior exchanges to the selected provider. NOIR sends no raw audio. Screen questions require separate image consent. Live conversation cannot operate controls. Speak to interrupt or use Stop. A submitted request may still be billed. Live needs reported echo cancellation, a local model and a Windows voice. The separate Listen during replies option opens the mic during a verification reply to allow interruption.
+- Keys and access tokens stay in memory for the session. Disconnect clears them. Revoke grants in ChatGPT settings if needed. To remove the WebView profile, registration ID and hashed account binding, close NOIR and delete %LOCALAPPDATA%\NOIR. Delete saved diagnostic reports separately from %TEMP%. NOIR saves no transcript or audio archive. Windows and WebView2 may perform their own service activity.
+
+## Build and repeat verification
+
+The source package contains no model binaries. Use Windows, the .NET 10 SDK, Node.js and PowerShell. From the repository root run the following commands.
 
     ./Models.ps1
     dotnet run --project Checks -c Release
@@ -65,21 +79,22 @@ Source ZIP includes the code, tests and Actions workflow. Model binaries are in 
     ./publish/NOIR.exe --self-test
     ./publish/NOIR.exe --benchmark
 
-The workflow downloads checksum-verified models and the public speech sample, tests all three local models and launches temporary Chrome/Edge profiles against disposable pages on Windows. It checks local UIA focus, insertion and refusal of a second write. Browser checks can fail without an interactive session. Reports are retained for 7 days. A failed or missing report is not a passing test. Microphone, echo, interruption and live sign-in require a real device. For comparison with FreeFall, use identical 30-command playlists per language, same distance, volume, background and provider, recording end of speech to final transcript and confirmation to verified action separately. Report p50, p95, error and unintended-action counts. Do not infer product latency from synthetic checks.
+The Windows verification workflow additionally uses a checksum-verified speech recording, synthetic Windows speech in clean and noisy conditions, temporary Chrome and Edge profiles, and an isolated WebView2 build with synthetic audio. The normal app excludes the input fixture. See TEST-RESULTS.txt for measurements and gaps. Model downloads are checksum checked on initial installation.
 
-## Sources
+### Device acceptance before wider use
 
-https://github.com/walidboulanouar/freefall/tree/main/clients/windows
-https://developers.openai.com/siwc/token-sharing-open-source
-https://github.com/sandrohanea/whisper.net
-https://huggingface.co/ggerganov/whisper.cpp
-https://github.com/ggml-org/whisper.cpp/tree/master/samples
+Use disposable data and record the Windows build, CPU, devices, selected recognizer and input distance. Test at least 30 distinct English commands per speaker across accents, first in quiet, then with fan noise, keyboard noise and a television. Separately count exact intents, word errors, refusals, missing results and wrong actions. Test quiet speech and pauses inside sentences. Compare a headset with speakers. Try interrupting playback at several points, including while the provider is responding. Verify that no assistant reply starts a turn by itself. Test Stop, a changed tab and a changed target before every step. Review redacted timing totals only.
 
-https://platform.claude.com/docs/en/api/overview
-https://developers.openai.com/api/docs/guides/images-vision
+Proposed release gates are at least 95% correct command intents in quiet, at least 90% in noise, p95 below 900 ms from end of speech to final local fast transcript, and zero unconfirmed or wrong-target changes. Measure p50 and p95 for speech end, transcript, first audible response and verified action separately. Measure battery, process memory and CPU on the target laptop. Compare other assistants on identical tasks and hardware. These are targets, not achieved release claims.
 
-## Verification for this preview
+## References
 
-The [Windows run](https://github.com/Shahzar07/NOIR/actions/runs/50589988119) passed the native editor, Chrome, Edge, JPEG capture, offline speech and synthetic WebView2 input checks. The test-only build uses a JavaScript audio source in place of a microphone and confirms that a provisional transcript appears during capture, that final text reaches the editor, and that Stop returns to idle. The normal release excludes that fixture. These tests do not validate real echo cancellation, interruption during cloud inference, live OAuth, remote model outputs or the accuracy of a screenshot answer. See TEST-RESULTS.txt for measurements and limitations.
-
-Start with Tiny in English. Base with the experimental bilingual setting retained words from both languages in a single concatenated test clip, but made errors. Small performed poorly on that clip. Keep mixed-language commands under manual review. Test devices locally before using Live. Use low-risk content for the first trial.
+- https://openai.com/index/meet-skydive/
+- https://github.com/walidboulanouar/freefall
+- https://developers.openai.com/siwc/token-sharing-open-source
+- https://developers.openai.com/api/docs/guides/images-vision
+- https://platform.claude.com/docs/en/api/overview
+- https://alphacephei.com/vosk/models
+- https://github.com/sandrohanea/whisper.net
+- https://huggingface.co/ggerganov/whisper.cpp
+- https://github.com/ggml-org/whisper.cpp/tree/master/samples
