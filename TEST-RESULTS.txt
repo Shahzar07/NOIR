@@ -1,4 +1,161 @@
-NOIR 0.2 Linux test evidence. Hosted Windows results below. Timings are not end-to-end.
+NOIR v0.3.0 • Test evidence
+
+Windows Server 2025, GitHub-hosted runner. No real microphone, speaker, personal
+account or live provider requests. The first build failed on a missing namespace
+in the device diagnostic. The corrected Windows run below tested all three models.
+The local browser pages use temporary profiles and fixed, pre-planned UIA steps.
+They verify the executor independently of the model and plan generator.
+JPEG tests verify capture and format only, not the quality of model answers.
+Each model run shares 90 checks plus three English keyword checks. Do not add
+them together as 279 independent cases. Decode timings exclude microphone, cloud,
+speech synthesis and final desktop action latency.
+
+https://github.com/Shahzar07/NOIR/actions/runs/50589678508
+windows-check.txt
+NOIR 0.3 / local Windows checks
+Microsoft Windows NT 10.0.26100.0
+WinMM input devices 0, output devices 0
+PASS  Panel and global shortcuts (close other NOIR instances first)
+PASS  Windows dictation grammar loads (no microphone opened)
+PASS  Speech synthesis to memory
+PASS  UI Automation sees a private test editor
+PASS  Unicode insertion and readback in a private test editor
+These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
+
+browser-results.txt
+OS Microsoft Windows NT 10.0.26100.0 logical processors 4
+UIA handle and process n=100 p50=1.69 ms p95=2.33 ms
+Native insertion and verification n=100 p50=0.04 ms p95=0.11 ms
+PASS real native EDIT
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 502 ms
+chrome.exe accessibility inspection n=10 p50=42.60 ms p95=69.34 ms
+PASS window in-memory JPEG
+PASS desktop in-memory JPEG
+PASS two-step focus and fill
+PASS Chrome fixture
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 330 ms
+msedge.exe accessibility inspection n=10 p50=51.75 ms p95=73.14 ms
+PASS window in-memory JPEG
+PASS desktop in-memory JPEG
+PASS two-step focus and fill
+PASS Edge fixture
+Process CPU 1047 ms / peak working set 78.5 MiB
+
+tiny-results.txt
+Whisper run 1 | 11.00s audio | 1596ms
+Whisper run 2 | 11.00s audio | 1368ms
+Whisper run 3 | 11.00s audio | 1388ms
+93 final checks passed.
+base-results.txt
+Whisper run 1 | 11.00s audio | 3724ms
+Whisper run 2 | 11.00s audio | 2996ms
+Whisper run 3 | 11.00s audio | 2959ms
+93 final checks passed.
+small-results.txt
+Whisper run 1 | 11.00s audio | 10890ms
+Whisper run 2 | 11.00s audio | 10503ms
+Whisper run 3 | 11.00s audio | 10464ms
+93 final checks passed.
+https://github.com/Shahzar07/NOIR/actions/runs/50589988119
+windows-check.txt
+NOIR 0.3 / local Windows checks
+Microsoft Windows NT 10.0.26100.0
+WinMM input devices 0, output devices 0
+PASS  Panel and global shortcuts (close other NOIR instances first)
+PASS  Windows dictation grammar loads (no microphone opened)
+PASS  Speech synthesis to memory
+PASS  UI Automation sees a private test editor
+PASS  Unicode insertion and readback in a private test editor
+These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
+
+browser-results.txt
+OS Microsoft Windows NT 10.0.26100.0 logical processors 4
+UIA handle and process n=100 p50=1.87 ms p95=2.67 ms
+Native insertion and verification n=100 p50=0.05 ms p95=0.09 ms
+PASS real native EDIT
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 510 ms
+chrome.exe accessibility inspection n=10 p50=51.69 ms p95=102.57 ms
+PASS window in-memory JPEG
+PASS desktop in-memory JPEG
+PASS two-step focus and fill
+PASS Chrome fixture
+Fixture window found. Waiting for UIA readiness.
+Fixture ready after 321 ms
+msedge.exe accessibility inspection n=10 p50=66.38 ms p95=127.48 ms
+PASS window in-memory JPEG
+PASS desktop in-memory JPEG
+PASS two-step focus and fill
+PASS Edge fixture
+Process CPU 1375 ms / peak working set 78.8 MiB
+
+tiny-results.txt
+Whisper run 1 | 11.00s audio | 1825ms
+Whisper run 2 | 11.00s audio | 1514ms
+Whisper run 3 | 11.00s audio | 1522ms
+93 final checks passed.
+base-results.txt
+Whisper run 1 | 11.00s audio | 3689ms
+Whisper run 2 | 11.00s audio | 3412ms
+Whisper run 3 | 11.00s audio | 3609ms
+93 final checks passed.
+small-results.txt
+Whisper run 1 | 11.00s audio | 12116ms
+Whisper run 2 | 11.00s audio | 11482ms
+Whisper run 3 | 11.00s audio | 11458ms
+93 final checks passed.
+voice-results.txt
+PASS WPF panel and WebView2 local origin ready
+PASS provisional transcript arrived while stream open
+PASS in-memory speech through WebView2, local Whisper and editable transcript
+PASS Stop returned to idle
+
+
+Linux speech checks, direct model invocation with no timeout.
+Google FLEURS ur_pk test row id 2005, mono 16kHz, 4.32 seconds. One sample is
+insufficient to estimate word error rates. All four transcripts contain errors.
+Reference
+لیکن ان چڑیوں کی نسبت سے بہت سی باتیں جو ڈایناسور جیسی لگتی ہیں
+small ur 13610ms لیکن ان چیڈیو کی نسبت سے بہت سی باتے جو دینسور جیسی لگتی ہیں
+small mix 10116ms لیکن ان چیڈیو کی نسبت سے بہت سی باتے جو دینسور جیسی لگتی ہیں۔
+base ur 14962ms لیکن این چیڈیو کی نسبت سے بہت سے باتے جو تینیسور جیسی لکتی ہیں
+base mix 16893ms لیکن این چیڈو کی نسبت سے بات ایت جو تینسوڑ جیسی لگتی ہیں۔
+
+Stress test with a 2.7-second English prefix from the public JFK sample
+followed by the same Urdu clip. Two concatenated speakers, not a natural
+code-switching recording. Base mixed retained words from both languages but
+misspelled and omitted others. Some runs exceeded NOIR's 45-second decoding
+budget. The small model failed badly on this combination. CPU contention
+can affect these timings. Review transcripts before approving actions.
+small ur 42400ms اور ایسا بہت ایسا امریکنسا ہے!
+small mix 60092ms اور ایسا ایسا ایسا ایسا ایسا۔
+base ur 98121ms و سو محلو امیریکنز
+base mix 7919ms اور او my fellow Americans! لیکن ان کلیو کی نسبت سے بہتے جو دائنیسو جسی لگتی ہیں۔
+
+Linux audio simulation, synthetic inputs only
+✔ silence and low fan floor (3.505518ms)
+✔ short transient cannot interrupt (0.745771ms)
+✔ sustained voice triggers once (0.334398ms)
+✔ don't cut a mid-sentence pause (0.265929ms)
+✔ utterance finishes after silence (0.378161ms)
+✔ no passive mic; explicit start requests AEC and NS, voice ends on silence (64.170233ms)
+✔ stop discards pending audio (3.299581ms)
+✔ late microphone consent is cancelled (6.32186ms)
+✔ partial transcription while speaking and two separate live utterances (224.83309ms)
+✔ silent live channel does not generate turns (32.178442ms)
+✔ stop during speech drops all future chunks (45.919056ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 676.333127
+
+Linux offline core suite
 PASS 1  valid mixed-language approval
 PASS 2  single use
 PASS 3  reject changed Target { Window = 45, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
@@ -63,115 +220,31 @@ PASS 61  password flag
 PASS 62  existing text
 PASS 63  no fuzzy matches
 PASS 64  ignore silence without model
-64 checks passed. 100,000 synthetic gate cycles in 331.5 ms. Linux CPU only; no UI, network or speech.
+64 checks passed. 100,000 synthetic gate cycles in 643.4 ms. Linux CPU only; no UI, network or speech.
 PASS 65  snapshot labels cannot grant tools
 PASS 66  type command only inserts its argument
 PASS 67  Urdu insert argument
-67 final checks passed.
-✔ silence and low fan floor (7.112285ms)
-✔ short transient cannot interrupt (0.337864ms)
-✔ sustained voice triggers once (0.336152ms)
-✔ don't cut a mid-sentence pause (0.338577ms)
-✔ utterance finishes after silence (0.57848ms)
-✔ no passive mic; explicit start requests AEC and NS, voice ends on silence (95.430328ms)
-✔ stop discards pending audio (9.029976ms)
-✔ late microphone consent is cancelled (9.491497ms)
-ℹ tests 8
-ℹ suites 0
-ℹ pass 8
-ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
-ℹ duration_ms 467.57558
-nvoice (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
-Whisper run 1 | 11.00s audio | 4374ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 2 | 11.00s audio | 6382ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 3 | 11.00s audio | 3546ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-ntiny (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
-Whisper run 1 | 11.00s audio | 10647ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 2 | 11.00s audio | 6342ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 3 | 11.00s audio | 10002ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-b2 (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
-Whisper run 1 | 11.00s audio | 10715ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 2 | 11.00s audio | 11934ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 3 | 11.00s audio | 10152ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-t2 (nvoice = Base, ntiny = Tiny, b2/t2 = two workers)
-Whisper run 1 | 11.00s audio | 6951ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 2 | 11.00s audio | 5325ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-Whisper run 3 | 11.00s audio | 5104ms | And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
-
-
-Additional Linux probe, Google FLEURS ur_pk test sample 2005, 4.32 seconds
-One recording only. Every transcript contained mistakes. Neither model is validated for Urdu commands.
-Base Urdu 51.16s, Base automatic 72.65s, Tiny Urdu 2.36s, Tiny automatic 35.27s.
-The automatic outputs used unreliable romanization. With this sample both Base attempts exceeded the UI's 45 second timeout. These direct engine calls ran without the UI timeout. Review every transcript.
-
-Windows Server 2025 GitHub-hosted tests, no physical devices or personal credentials.
-These are isolated checks of source-built versions, not measurements of end-to-end desktop performance.
-All speech timings are offline decoding for the same 11-second English recording. The English smoke assertion checks a keyword. The event and noise tests use synthetic inputs.
-
-https://github.com/Shahzar07/NOIR/actions/runs/50588477734
-windows-check.txt
-NOIR 0.2 / local Windows checks
-Microsoft Windows NT 10.0.26100.0
-PASS  Panel and global shortcuts (close other NOIR instances first)
-PASS  Windows dictation grammar loads (no microphone opened)
-PASS  Speech synthesis to memory
-PASS  UI Automation sees a private test editor
-PASS  Unicode insertion and readback in a private test editor
-These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
-browser-results.txt
-OS Microsoft Windows NT 10.0.26100.0 logical processors 4
-UIA handle and process n=100 p50=2.52 ms p95=2.85 ms
-Native insertion and verification n=100 p50=0.06 ms p95=0.15 ms
-PASS real native EDIT
-FAILED Chrome fixture InvalidOperationException
-msedge.exe accessibility inspection n=10 p50=77.18 ms p95=87.39 ms
-PASS Edge fixture
-Process CPU 953 ms / peak working set 59.5 MiB
-tiny-results.txt
-Whisper run 1 | 11.00s audio | 2536ms
-Whisper run 2 | 11.00s audio | 2053ms
-Whisper run 3 | 11.00s audio | 1880ms
-70 final checks passed.
-base-results.txt
-Whisper run 1 | 11.00s audio | 5019ms
-Whisper run 2 | 11.00s audio | 4097ms
-Whisper run 3 | 11.00s audio | 4095ms
-70 final checks passed.
-
-https://github.com/Shahzar07/NOIR/actions/runs/50588679947
-windows-check.txt
-NOIR 0.2 / local Windows checks
-Microsoft Windows NT 10.0.26100.0
-PASS  Panel and global shortcuts (close other NOIR instances first)
-PASS  Windows dictation grammar loads (no microphone opened)
-PASS  Speech synthesis to memory
-PASS  UI Automation sees a private test editor
-PASS  Unicode insertion and readback in a private test editor
-These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
-browser-results.txt
-OS Microsoft Windows NT 10.0.26100.0 logical processors 4
-UIA handle and process n=100 p50=5.15 ms p95=5.80 ms
-Native insertion and verification n=100 p50=0.09 ms p95=0.18 ms
-PASS real native EDIT
-Fixture window found. Waiting for UIA readiness.
-Fixture ready after 455 ms
-chrome.exe accessibility inspection n=10 p50=95.56 ms p95=127.27 ms
-PASS Chrome fixture
-Fixture window found. Waiting for UIA readiness.
-Fixture ready after 602 ms
-msedge.exe accessibility inspection n=10 p50=110.49 ms p95=186.50 ms
-PASS Edge fixture
-Process CPU 1984 ms / peak working set 63.4 MiB
-tiny-results.txt
-Whisper run 1 | 11.00s audio | 3301ms
-Whisper run 2 | 11.00s audio | 2331ms
-Whisper run 3 | 11.00s audio | 2313ms
-70 final checks passed.
-base-results.txt
-Whisper run 1 | 11.00s audio | 6184ms
-Whisper run 2 | 11.00s audio | 5067ms
-Whisper run 3 | 11.00s audio | 5085ms
-70 final checks passed.
+PASS 68  plan starts at focus
+PASS 69  verified step advances
+PASS 70  unverified step cancels remaining plan
+PASS 71  no revival after cancellation
+PASS 72  reject unsupported plan
+PASS 73  reject unsupported plan
+PASS 74  reject unsupported plan
+PASS 75  reject unsupported plan
+PASS 76  reject unsupported plan
+PASS 77  reject unsupported plan
+PASS 78  named window
+PASS 79  mixed Urdu English named control
+PASS 80  no tools for ChatGPT
+PASS 81  vision payload ChatGPT
+PASS 82  screen cannot become plan
+PASS 83  no tools for OpenAI
+PASS 84  vision payload OpenAI
+PASS 85  screen cannot become plan
+PASS 86  no tools for Claude
+PASS 87  vision payload Claude
+PASS 88  screen cannot become plan
+PASS 89  Claude response
+PASS 90  Claude truncation
+90 final checks passed.
