@@ -1,18 +1,20 @@
-NOIR v0.3.0 • Test evidence
+NOIR v0.4.0 | Windows verification | English preview
 
-Windows Server 2025, GitHub-hosted runner. No real microphone, speaker, personal
-account or live provider requests. The first build failed on a missing namespace
-in the device diagnostic. The corrected Windows run below tested all three models.
-The local browser pages use temporary profiles and fixed, pre-planned UIA steps.
-They verify the executor independently of the model and plan generator.
-JPEG tests verify capture and format only, not the quality of model answers.
-Each model run shares 90 checks plus three English keyword checks. Do not add
-them together as 279 independent cases. Decode timings exclude microphone, cloud,
-speech synthesis and final desktop action latency.
+https://github.com/Shahzar07/NOIR/actions/runs/50591887700
+Tested source b52bb2e455fc452df0134775524337794d7650c3
+Hosted Windows Server 2025, x64. The distributed portable app was separately
+cross-compiled from the same code. No hardware mic or speakers, user credentials,
+paid calls or private desktop content were used. The device checks are still open.
+This report describes development fixtures, not a head-to-head product benchmark.
 
-https://github.com/Shahzar07/NOIR/actions/runs/50589678508
-windows-check.txt
-NOIR 0.3 / local Windows checks
+1. Local tests and desktop verification
+
+The 12 JavaScript tests include PCM ordering and early stop, delayed consent,
+separate utterances, silence, short transients and endpoint behavior. The two
+model runs repeat the same 115 core assertions. Additional checks are model
+specific. Do not add their counts as independent test cases.
+
+NOIR 0.4 / local Windows checks
 Microsoft Windows NT 10.0.26100.0
 WinMM input devices 0, output devices 0
 PASS  Panel and global shortcuts (close other NOIR instances first)
@@ -22,229 +24,134 @@ PASS  UI Automation sees a private test editor
 PASS  Unicode insertion and readback in a private test editor
 These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
 
-browser-results.txt
+2. Browser and recognition fixtures
+
+Disposable browser profiles and local HTML with an untrusted instruction.
+The fixture supplies individual approvals directly to the guard. Human review
+time is excluded. Watch sampling includes capture, local scaling and hashing,
+not the timer interval between samples. The browser cases exercise actual
+Windows controls. They do not demonstrate arbitrary website or app coverage.
+
+The same ten synthetic phrases are evaluated twice with one Windows TTS
+voice. Noise is seeded uniform noise at 15 dB signal-to-noise ratio. Matching
+intent requires the correct action and argument. An extra suggestion requires
+manual review. Command batch timing excludes recording and endpoint delay.
+The ten-item sample cannot establish user accuracy or noise robustness.
+
 OS Microsoft Windows NT 10.0.26100.0 logical processors 4
-UIA handle and process n=100 p50=1.69 ms p95=2.33 ms
-Native insertion and verification n=100 p50=0.04 ms p95=0.11 ms
+UIA handle and process n=100 p50=4.97 ms p95=5.55 ms
+Native insertion and verification n=100 p50=0.09 ms p95=0.25 ms
 PASS real native EDIT
+Synthetic speech voice Microsoft David Desktop
+Separate full-name check open google chrome -> open google chrome, exact intent = True
+Separate full-name check open microsoft edge -> open microsoft edge, exact intent = True
+Miss open chrome -> open crow
+Manual review suggestion open chrome after 948 ms total
+Miss open edge -> open it
+Manual review suggestion open edge after 848 ms total
+Clean exact words 8/10, matching intent 8/10, correct extra suggestions 2, first pass batch p50 998.5 ms p95 1088.4 ms
+Miss open edge -> open it
+Manual review suggestion open edge after 853 ms total
+15 dB uniform noise exact words 9/10, matching intent 9/10, correct extra suggestions 1, first pass batch p50 909.5 ms p95 1034.2 ms
+PASS Synthetic command benchmark
 Fixture window found. Waiting for UIA readiness.
-Fixture ready after 502 ms
-chrome.exe accessibility inspection n=10 p50=42.60 ms p95=69.34 ms
+Fixture ready after 671 ms
+chrome.exe accessibility inspection n=10 p50=104.57 ms p95=151.05 ms
 PASS window in-memory JPEG
 PASS desktop in-memory JPEG
+chrome.exe watch sample n=6 p50=32.50 ms p95=39.48 ms
+Focus observe through verification 237.7 ms (automated consent)
+Insert observe through verification 268.6 ms (automated consent)
 PASS two-step focus and fill
+Toggle observe through verification 331.5 ms (automated consent)
+PASS checkbox readback
+PASS rejected stale checkbox approval
+PASS rejected cancelled checkbox approval
+Click observe through verification 484.4 ms (automated consent)
+PASS invoke changed browser title
+PASS watched title changed, JPEG changed = True
 PASS Chrome fixture
 Fixture window found. Waiting for UIA readiness.
-Fixture ready after 330 ms
-msedge.exe accessibility inspection n=10 p50=51.75 ms p95=73.14 ms
+Fixture ready after 344 ms
+msedge.exe accessibility inspection n=10 p50=113.53 ms p95=203.70 ms
 PASS window in-memory JPEG
 PASS desktop in-memory JPEG
+msedge.exe watch sample n=6 p50=42.60 ms p95=49.86 ms
+Focus observe through verification 316.8 ms (automated consent)
+Insert observe through verification 297.3 ms (automated consent)
 PASS two-step focus and fill
+Toggle observe through verification 319.4 ms (automated consent)
+PASS checkbox readback
+PASS rejected stale checkbox approval
+PASS rejected cancelled checkbox approval
+Click observe through verification 448.9 ms (automated consent)
+PASS invoke changed browser title
+PASS watched title changed, JPEG changed = True
 PASS Edge fixture
-Process CPU 1047 ms / peak working set 78.5 MiB
+Process CPU 26016 ms / peak working set 225.7 MiB
 
-tiny-results.txt
-Whisper run 1 | 11.00s audio | 1596ms
-Whisper run 2 | 11.00s audio | 1368ms
-Whisper run 3 | 11.00s audio | 1388ms
-93 final checks passed.
-base-results.txt
-Whisper run 1 | 11.00s audio | 3724ms
-Whisper run 2 | 11.00s audio | 2996ms
-Whisper run 3 | 11.00s audio | 2959ms
-93 final checks passed.
-small-results.txt
-Whisper run 1 | 11.00s audio | 10890ms
-Whisper run 2 | 11.00s audio | 10503ms
-Whisper run 3 | 11.00s audio | 10464ms
-93 final checks passed.
-https://github.com/Shahzar07/NOIR/actions/runs/50589988119
-windows-check.txt
-NOIR 0.3 / local Windows checks
-Microsoft Windows NT 10.0.26100.0
-WinMM input devices 0, output devices 0
-PASS  Panel and global shortcuts (close other NOIR instances first)
-PASS  Windows dictation grammar loads (no microphone opened)
-PASS  Speech synthesis to memory
-PASS  UI Automation sees a private test editor
-PASS  Unicode insertion and readback in a private test editor
-These checks do not test real Notepad tabs, microphone quality, OAuth or latency.
+3. Audio input through the panel
 
-browser-results.txt
-OS Microsoft Windows NT 10.0.26100.0 logical processors 4
-UIA handle and process n=100 p50=1.87 ms p95=2.67 ms
-Native insertion and verification n=100 p50=0.05 ms p95=0.09 ms
-PASS real native EDIT
-Fixture window found. Waiting for UIA readiness.
-Fixture ready after 510 ms
-chrome.exe accessibility inspection n=10 p50=51.69 ms p95=102.57 ms
-PASS window in-memory JPEG
-PASS desktop in-memory JPEG
-PASS two-step focus and fill
-PASS Chrome fixture
-Fixture window found. Waiting for UIA readiness.
-Fixture ready after 321 ms
-msedge.exe accessibility inspection n=10 p50=66.38 ms p95=127.48 ms
-PASS window in-memory JPEG
-PASS desktop in-memory JPEG
-PASS two-step focus and fill
-PASS Edge fixture
-Process CPU 1375 ms / peak working set 78.8 MiB
+The test-only app substitutes a WebView2 JavaScript input for the microphone.
+A prerecorded 11 s sample is streamed faster than real time, then ended manually.
+The five short commands are replayed at 64 ms cadence. Automatic endpoint
+timing includes silence wait, local final decoding and UI polling. It starts at
+the last frame whose peak exceeds 0.012. It excludes networking, spoken output
+and human confirmation. Five observations do not establish p95 latency.
 
-tiny-results.txt
-Whisper run 1 | 11.00s audio | 1825ms
-Whisper run 2 | 11.00s audio | 1514ms
-Whisper run 3 | 11.00s audio | 1522ms
-93 final checks passed.
-base-results.txt
-Whisper run 1 | 11.00s audio | 3689ms
-Whisper run 2 | 11.00s audio | 3412ms
-Whisper run 3 | 11.00s audio | 3609ms
-93 final checks passed.
-small-results.txt
-Whisper run 1 | 11.00s audio | 12116ms
-Whisper run 2 | 11.00s audio | 11482ms
-Whisper run 3 | 11.00s audio | 11458ms
-93 final checks passed.
-voice-results.txt
 PASS WPF panel and WebView2 local origin ready
-PASS provisional transcript arrived while stream open
-PASS in-memory speech through WebView2, local Whisper and editable transcript
+PASS first partial after 985 ms from mic request in accelerated synthetic stream
+PASS WebView2 to English stream to editable transcript. Manual finish to visible final 78 ms (15 ms polling).
+Automatic endpoint open calculator -> open calculator in 602 ms from last frame with peak above 0.012
+Automatic endpoint open file explorer -> open file explorer in 613 ms from last frame with peak above 0.012
+Automatic endpoint inspect window -> inspect window in 498 ms from last frame with peak above 0.012
+Automatic endpoint scroll down -> scroll down in 532 ms from last frame with peak above 0.012
+Automatic endpoint type hello world -> type hello world in 505 ms from last frame with peak above 0.012
+Five real-time synthetic inputs, median 532 ms, matching intent 5/5
 PASS Stop returned to idle
 
+4. Model runs
 
-Linux speech checks, direct model invocation with no timeout.
-Google FLEURS ur_pk test row id 2005, mono 16kHz, 4.32 seconds. One sample is
-insufficient to estimate word error rates. All four transcripts contain errors.
-Reference
-لیکن ان چڑیوں کی نسبت سے بہت سی باتیں جو ڈایناسور جیسی لگتی ہیں
-small ur 13610ms لیکن ان چیڈیو کی نسبت سے بہت سی باتے جو دینسور جیسی لگتی ہیں
-small mix 10116ms لیکن ان چیڈیو کی نسبت سے بہت سی باتے جو دینسور جیسی لگتی ہیں۔
-base ur 14962ms لیکن این چیڈیو کی نسبت سے بہت سے باتے جو تینیسور جیسی لکتی ہیں
-base mix 16893ms لیکن این چیڈو کی نسبت سے بات ایت جو تینسوڑ جیسی لگتی ہیں۔
+One public English clip, repeated three times. Word error rate uses a 22-word
+reference, lowercased and stripped of punctuation. Batch decoding uses the
+entire recording without real-time playback. The first Whisper run includes
+model initialization. Vosk warm-up is listed separately.
 
-Stress test with a 2.7-second English prefix from the public JFK sample
-followed by the same Urdu clip. Two concatenated speakers, not a natural
-code-switching recording. Base mixed retained words from both languages but
-misspelled and omitted others. Some runs exceeded NOIR's 45-second decoding
-budget. The small model failed badly on this combination. CPU contention
-can affect these timings. Review transcripts before approving actions.
-small ur 42400ms اور ایسا بہت ایسا امریکنسا ہے!
-small mix 60092ms اور ایسا ایسا ایسا ایسا ایسا۔
-base ur 98121ms و سو محلو امیریکنز
-base mix 7919ms اور او my fellow Americans! لیکن ان کلیو کی نسبت سے بہتے جو دائنیسو جسی لگتی ہیں۔
+tiny.en-results
+Fast English model load 676 ms
+Streaming batch 1, 2075 ms, 21 updates | WER 4.5%
+Streaming batch 2, 1917 ms, 21 updates | WER 4.5%
+Streaming batch 3, 1905 ms, 21 updates | WER 4.5%
+Whisper run 1 | 11.00s audio | 1529ms | WER 0.0%
+Whisper run 2 | 11.00s audio | 1230ms | WER 0.0%
+Whisper run 3 | 11.00s audio | 1256ms | WER 0.0%
+122 final checks passed.
+Whisper batch median 1256 ms
 
-Linux audio simulation, synthetic inputs only
-✔ silence and low fan floor (3.505518ms)
-✔ short transient cannot interrupt (0.745771ms)
-✔ sustained voice triggers once (0.334398ms)
-✔ don't cut a mid-sentence pause (0.265929ms)
-✔ utterance finishes after silence (0.378161ms)
-✔ no passive mic; explicit start requests AEC and NS, voice ends on silence (64.170233ms)
-✔ stop discards pending audio (3.299581ms)
-✔ late microphone consent is cancelled (6.32186ms)
-✔ partial transcription while speaking and two separate live utterances (224.83309ms)
-✔ silent live channel does not generate turns (32.178442ms)
-✔ stop during speech drops all future chunks (45.919056ms)
-ℹ tests 11
-ℹ suites 0
-ℹ pass 11
-ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
-ℹ duration_ms 676.333127
+base.en-results
+Whisper run 1 | 11.00s audio | 3661ms | WER 0.0%
+Whisper run 2 | 11.00s audio | 2660ms | WER 0.0%
+Whisper run 3 | 11.00s audio | 2643ms | WER 0.0%
+118 final checks passed.
+Whisper batch median 2660 ms
 
-Linux offline core suite
-PASS 1  valid mixed-language approval
-PASS 2  single use
-PASS 3  reject changed Target { Window = 45, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
-PASS 4  reject changed Target { Window = 31, Pid = 45, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
-PASS 5  reject changed Target { Window = 31, Pid = 56, Started = 45, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = True }
-PASS 6  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 45, Runtime = element, Tab = tab, Empty = True, Focused = True }
-PASS 7  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = changed, Tab = tab, Empty = True, Focused = True }
-PASS 8  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = 2, Empty = True, Focused = True }
-PASS 9  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = False, Focused = True }
-PASS 10  reject changed Target { Window = 31, Pid = 56, Started = 777, Edit = 91, Runtime = element, Tab = tab, Empty = True, Focused = False }
-PASS 11  stop revokes approval
-PASS 12  preview edited
-PASS 13  30 second expiry
-PASS 14  monotonic clock regression
-PASS 15  forged approval
-PASS 16  nonempty
-PASS 17  focus missing
-PASS 18  invalid text
-PASS 19  invalid text
-PASS 20  invalid text
-PASS 21  invalid text
-PASS 22  exact normalized readback
-PASS 23  wrong readback
-PASS 24  wrong verification tab
-PASS 25  registration
-PASS 26  reauthorization
-PASS 27  state mismatch
-PASS 28  client mismatch
-PASS 29  consent denied
-PASS 30  no client ID
-PASS 31  placeholder client
-PASS 32  identity only
-PASS 33  plan scopes
-PASS 34  untrusted input has no tools
-PASS 35  SSE completed
-PASS 36  incomplete response rejected
-PASS 37  incomplete response rejected
-PASS 38  incomplete response rejected
-PASS 39  100 competing approval attempts, exactly one succeeds
-PASS 40  scroll up
-PASS 41  scroll down
-PASS 42  inspect window
-PASS 43  switch tab Work
-PASS 44  focus Email
-PASS 45  type Good day
-PASS 46  نیچے کرو
-PASS 47  لکھو سلام
-PASS 48  unsupported delete files
-PASS 49  unsupported send email
-PASS 50  unsupported buy now
-PASS 51  unsupported confirm
-PASS 52  unsupported click Publish
-PASS 53  unsupported focus 
-PASS 54  private field Password
-PASS 55  private field Card number
-PASS 56  private field verification code
-PASS 57  private field Token
-PASS 58  private field Address and search bar
-PASS 59  private field PIN
-PASS 60  private field 
-PASS 61  password flag
-PASS 62  existing text
-PASS 63  no fuzzy matches
-PASS 64  ignore silence without model
-64 checks passed. 100,000 synthetic gate cycles in 643.4 ms. Linux CPU only; no UI, network or speech.
-PASS 65  snapshot labels cannot grant tools
-PASS 66  type command only inserts its argument
-PASS 67  Urdu insert argument
-PASS 68  plan starts at focus
-PASS 69  verified step advances
-PASS 70  unverified step cancels remaining plan
-PASS 71  no revival after cancellation
-PASS 72  reject unsupported plan
-PASS 73  reject unsupported plan
-PASS 74  reject unsupported plan
-PASS 75  reject unsupported plan
-PASS 76  reject unsupported plan
-PASS 77  reject unsupported plan
-PASS 78  named window
-PASS 79  mixed Urdu English named control
-PASS 80  no tools for ChatGPT
-PASS 81  vision payload ChatGPT
-PASS 82  screen cannot become plan
-PASS 83  no tools for OpenAI
-PASS 84  vision payload OpenAI
-PASS 85  screen cannot become plan
-PASS 86  no tools for Claude
-PASS 87  vision payload Claude
-PASS 88  screen cannot become plan
-PASS 89  Claude response
-PASS 90  Claude truncation
-90 final checks passed.
+5. Reproduction and remaining validation
+
+See README.md in the source or START-HERE.txt in the Windows package. The first
+Windows run at https://github.com/Shahzar07/NOIR/actions/runs/50591135431
+identified Chrome and Edge recognition errors, which prompted the optional
+local second pass and additional timing and safety tests in this run.
+The intermediate run https://github.com/Shahzar07/NOIR/actions/runs/50591469714
+passed the browser tests but failed to read a scientific-notation timestamp
+in the voice fixture. This run reads the timestamp as a JSON number. The first
+Tiny fallback recovered none of the missed app names. The current app instead
+compares unresolved short launch recordings with a limited vocabulary. This
+can produce wrong suggestions. Correct extra suggestions are reported
+separately from first-pass recognition and never create a confirmation ticket.
+
+Still unverified on real hardware or accounts
+- Microphone characteristics, speaker echo, overlap, accents, battery and noise
+- Provider login, billing eligibility, streaming responses and visual answers
+- Long multi-application sessions, focus races, launch and window switching
+- Real application selection, tree expansion and collapse outside test controls
+- General task success, real-world latency and comparison with Skydive or FreeFall
