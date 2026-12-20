@@ -129,4 +129,13 @@ foreach(var provider in Enum.GetValues<Provider>()){
 }
 Test(Intelligence.ClaudeText("""{"stop_reason":"end_turn","content":[{"type":"text","text":"hello"}]}""")=="hello","Claude response");
 Refused(()=>Intelligence.ClaudeText("""{"stop_reason":"max_tokens"}"""),"Claude truncation");
+foreach(var command in new[]{"maximize window","restore window","scroll to top","scroll to bottom","open paint","open word","open excel","open powerpoint","open firefox","open character map","list windows","click here"})
+    Test(Intent.CanReview(command),command);
+foreach(var req in new[]{"click here","list windows"})
+    Refused(()=>Intelligence.ParsePlan(JsonSerializer.Serialize(new[]{req})),"local only "+req);
+Test(!Intent.CanReview("click here then open calculator"),"no pointer chaining");
+Test(Math.Abs(DeviceMetrics.Db(.1)+20)<.001,"calibration dBFS");
+Test(DeviceMetrics.Match("The blue train arrives at 10.",DeviceMetrics.Phrases[0]),"correct spoken response");
+Test(!DeviceMetrics.Match("The blue train arrives at 11.",DeviceMetrics.Phrases[0]),"incorrect spoken response");
+Test(DeviceMetrics.Result([1f,0f],"","",0,.1,100).Contains("Clipping"),"clipping warning");
 Console.WriteLine($"{n} final checks passed.");

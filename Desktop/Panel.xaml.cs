@@ -12,6 +12,7 @@ public partial class Panel : Window
 {
     [STAThread] public static void Main(string[] args){
 #if VOICE_FIXTURE
+        if(args.Contains("--sample-window")){Environment.ExitCode=SampleApp();return;}
         if(args.Contains("--voice-fixture")){Environment.ExitCode=RunVoiceFixture();return;}
 #endif
         if(args.Contains("--self-test")){Environment.ExitCode=Diagnostics.Run();return;}
@@ -41,7 +42,7 @@ public partial class Panel : Window
     [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32")] static extern short GetAsyncKeyState(int key);
     public Panel(){
-        InitializeComponent();InitWatch();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
+        InitializeComponent();InitPanel();InitWatch();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
         SourceInitialized+=(_,_)=>{
             handle=new WindowInteropHelper(this).Handle;
             SetWindowDisplayAffinity(handle,0x11); // Best effort. Users still review every shared image.
@@ -86,7 +87,7 @@ public partial class Panel : Window
         return 0;
     }
     void ScreenHelp(object sender,RoutedEventArgs e)=>ShowState("Screen","Focus the target and press Ctrl + Shift + F8. Review the image before sharing.");
-    void ShowState(string state,string hint){State.Text=state;Hint.Text=hint;}
+    void ShowState(string state,string hint){if(mini&&state is not ("Listening" or "Starting mic" or "Live" or "Speaking"))Compact(false);State.Text=state;Hint.Text=hint;}
     void ClearApproval(){ticket=null;surface=null;gate.Stop();}
     void Edited(object sender,RoutedEventArgs e){completedCommand=false;if(ticket!=null||steps!=null){steps=null;ClearApproval();ShowState("Changed","Review the edited preview again.");}}
     void MovePanel(object sender,MouseButtonEventArgs e){if(e.LeftButton==MouseButtonState.Pressed)DragMove();}
@@ -109,7 +110,7 @@ public partial class Panel : Window
     void CloseMic(){
         EndAudio();var engine=rec;rec=null;
         if(engine!=null){try{engine.RecognizeAsyncCancel();engine.Dispose();}catch{}}
-        Mic.Text="MIC OFF  ·  LOCAL";Mic.Foreground=Brushes.LightGreen;Voice.Content="Dictate";finishing=false;
+        Mic.Text="MIC OFF  ·  LOCAL";Mic.Foreground=Brushes.LightGreen;Voice.Content="Speak";Wave(0);finishing=false;
     }
     void Toggle(object sender,RoutedEventArgs e){
         if(live){Abort("Conversation ended.");return;}
@@ -158,8 +159,9 @@ public partial class Panel : Window
             if(job!=c)return;
 
             Explain.Visibility=Visibility.Collapsed;Details.Visibility=steps==null?Visibility.Collapsed:Visibility.Visible;
-            if(intent.Verb==Verb.Inspect){
+            if(intent.Verb is Verb.Inspect or Verb.Windows){
                 Details.Text=found.Label[..Math.Min(1650,found.Label.Length)];Details.Visibility=Explain.Visibility=Visibility.Visible;
+                if(intent.Verb==Verb.Windows)Explain.Visibility=Visibility.Collapsed;
                 completedCommand=true;ShowState("Window snapshot","Local accessibility labels only. Reinspect after changes.");return;
             }
             var target=found.Key;
@@ -194,6 +196,7 @@ public partial class Panel : Window
                 }
                 steps=null;
             }
+            if(target.Action.Verb==Verb.Point){ShowState("Image changed","Check the outcome yourself. NOIR will not repeat the click.");return;}
             if(target.Action.Verb==Verb.Click){ShowState("View changed","Check the new window title and page. NOIR will not repeat the click.");return;}
             completedCommand=Kind.SelectedIndex==0;
             ShowState("Verified",target.Label+" · Confirmed by readback.");

@@ -18,22 +18,36 @@ public partial class Panel
         decoder=current;
     }
     bool checkingAudio;
-    async void DeviceCheck(object sender,RoutedEventArgs e){
+    readonly List<double> levelsTest=new();
+    double room,playback;
+    string challenge="";
+    void DeviceCheck(object sender,RoutedEventArgs e){
         if(capture||job!=null||rec!=null)return;
-        if(!ready||Mode.SelectedIndex==2){ShowState("Select local English","Wait for the voice engine to load.");return;}
-        if(MessageBox.Show(this,"Play a phrase, then open the default microphone for up to 20 seconds? Repeat the phrase when the indicator lights. Replaces the preview. No audio or text is sent.","Local device test",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-        Cancel();Note.Clear();Busy(true);
-        var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        if(!ready||Mode.SelectedIndex==2){ShowState("Select local English","Use a WebView2 voice model for calibration.");return;}
+        if(MessageBox.Show(this,"Open your default microphone for up to 20 seconds? Stay quiet while NOIR measures room noise and plays a phrase. When prompted, repeat what you heard. Calibration replaces your preview and stays on this PC.","Test your devices",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        Cancel();Note.Clear();Details.Visibility=Visibility.Collapsed;Settings.IsExpanded=false;
+        challenge=DeviceMetrics.Phrases[Random.Shared.Next(DeviceMetrics.Phrases.Length)];
+        levelsTest.Clear();checkingAudio=true;BeginAudio();Voice.IsEnabled=false;
+    }
+    async Task Calibrate(int id){
+        bool Current()=>checkingAudio&&capture&&audioId==id;
+        double Average()=>Math.Sqrt(levelsTest.Select(x=>x*x).DefaultIfEmpty().Average());
         try{
-            ShowState("Speaker check","When the mic lights, repeat the spoken phrase.");
+            ShowState("Room tone","Stay quiet for a moment. Listen for a phrase.");
+            await Task.Delay(950);if(!Current())return;
+            if(levelsTest.Count<3)throw new InvalidOperationException();
+            room=Average();levelsTest.Clear();
+            ShowState("Speaker check","Keep quiet while the phrase plays.");
             speech??=new SpeechSynthesizer();
-            speech.SpeakAsync("The blue train arrives at ten.");
-            await Task.Delay(350,c.Token);
-            while(speech.State!=SynthesizerState.Ready)await Task.Delay(100,c.Token);
-            if(job!=c)return;
-            job=null;checkingAudio=true;BeginAudio();
-        }catch{if(job==c)Abort("Playback unavailable. Check your default speaker.");}
-        finally{c.Dispose();}
+            speech.SpeakAsync(challenge);
+            await Task.Delay(350);
+            while(Current()&&speech.State!=SynthesizerState.Ready)await Task.Delay(50);
+            if(!Current())return;
+            playback=Average();
+            await Task.Delay(400);if(!Current())return;
+            Post("repeat");Voice.IsEnabled=true;
+            ShowState("Your turn","Repeat the phrase you heard. Press Stop if there was no sound.");
+        }catch{if(Current())Abort("Device test unavailable. Check Windows sound settings.");}
     }
     int audioId;
     bool capture,ready,barge;
@@ -59,7 +73,7 @@ public partial class Panel
         }catch{Engine.Text="WebView2 unavailable. Switch to Windows speech or type.";}
     }
     void Post(string action){
-        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,fast=Fast,live,auto=live||AutoEnd.IsChecked==true||barge}));
+        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,fast=Fast,live,meter=true,monitor=checkingAudio,shortTurn=Fast&&!live&&!checkingAudio&&Kind.SelectedIndex==0&&Quick.IsChecked==true,auto=checkingAudio||live||AutoEnd.IsChecked==true||barge}));
     }
     void BeginAudio(bool interrupt=false){
         if(!ready){ShowState("Voice unavailable","Wait for WebView2 or choose Windows speech in settings.");return;}
@@ -82,10 +96,16 @@ public partial class Panel
         if(type=="ready"){ready=true;Engine.Text="Local English voice · default devices";
             _=Task.Run(()=>{try{EnglishStream.Warm(audioPath);}catch{Dispatcher.InvokeAsync(()=>Engine.Text="Fast model unavailable. Select local English.");}});return;}
         if(!capture||data.GetProperty("id").GetInt32()!=audioId)return;
+        if(type=="level"){
+            var level=data.GetProperty("rms").GetDouble();
+            Wave(level);if(checkingAudio&&levelsTest.Count<360)levelsTest.Add(level);
+            return;
+        }
         if(type=="failed"){Abort("Allow desktop microphone access or use Windows speech.");return;}
         if(type=="listening"){
             var aec=data.GetProperty("aec").GetBoolean();var ns=data.GetProperty("ns").GetBoolean();
             Engine.Text=$"Echo cancellation {(aec?"on":"unconfirmed")} · Noise suppression {(ns?"on":"unconfirmed")}";
+            if(checkingAudio){await Calibrate(audioId);return;}
             if((live||barge)&&!aec){Abort("Echo cancellation unavailable. Barge-in stopped.");return;}
             if(barge&&queuedSpeech is {} phrase){
                 queuedSpeech=null;var id=audioId;
@@ -134,7 +154,9 @@ public partial class Panel
             Note.Text=text;
             if(checkingAudio){
                 checkingAudio=false;
-                ShowState("Device check",$"Peak {samples.Select(x=>Math.Abs(x)).DefaultIfEmpty().Max():P0} · decode {timer.ElapsedMilliseconds} ms. Compare with ‘The blue train arrives at ten’.");return;
+                Details.Text=DeviceMetrics.Result(samples,text,challenge,room,playback,timer.ElapsedMilliseconds);
+                Details.Visibility=Visibility.Visible;Explain.Visibility=Visibility.Collapsed;
+                ShowState("Device report","Compare your transcript with the phrase below. No audio saved.");return;
             }
             if(Fast&&Kind.SelectedIndex==0&&EnglishStream.NeedsSecondPass(text)){
                 ShowState("Checking app name","Comparing this recording with supported app names.");
@@ -148,7 +170,7 @@ public partial class Panel
                 job=null;Busy(false);Review();return;
             }
             ShowState(text==""?"Try again":"Review transcript",$"{timer.ElapsedMilliseconds} ms after endpoint · Edit before Ctrl + Shift + Enter.");
-        }catch{if(job==c)ShowState("Voice unavailable","Check the CPU runtime and model files or select Windows speech.");}
+        }catch{if(job==c){checkingAudio=false;ShowState("Voice unavailable","Check the CPU runtime and model files or select Windows speech.");}}
         finally{if(job==c){job=null;Busy(false);}c.Dispose();}
     }
     void Say(string message){

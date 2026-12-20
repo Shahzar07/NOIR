@@ -1,20 +1,20 @@
 "use strict";
-function detector(fast=false){
+function detector(fast=false,short=false){
  let voice=0,quiet=0,started=false,noise=.002;
  return (rms,dt)=>{
   const loud=rms>Math.max(.009,noise*3.2);
   if(!loud)noise=noise*.965+rms*.035;
   voice=loud?voice+dt:0;quiet=loud?0:quiet+dt;
   if(!started&&voice>=.15){started=true;return "voice"}
-  if(started&&quiet>(fast ? .46 : .95))return "end";
+  if(started&&quiet>(short ? .30 : fast ? .46 : .95))return "end";
   return "";
  };
 }
 if(typeof module!=="undefined")module.exports=detector;
 else{
 const post=(type,extra={})=>window.chrome.webview.postMessage({type,id,...extra});
-let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,live=false,talking=false,fast=false;
-function reset(){frames=[];detect=detector(fast);talking=false}
+let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,live=false,talking=false,fast=false,short=false,monitor=false,meter=false;
+function reset(){frames=[];detect=detector(fast,short);talking=false}
 function close(){
  active=false;
  stream?.getTracks().forEach(t=>t.stop());stream=null;
@@ -50,8 +50,11 @@ async function start(key){
   pump.onaudioprocess=e=>{
     if(!active||id!==key)return;
     const pcm=e.inputBuffer.getChannelData(0).slice();
+    const rms=Math.sqrt(pcm.reduce((a,x)=>a+x*x,0)/pcm.length);
+    if(meter)post("level",{rms});
+    if(monitor)return;
     frames.push(pcm);
-    const result=detect(Math.sqrt(pcm.reduce((a,x)=>a+x*x,0)/pcm.length),pcm.length/16000);
+    const result=detect(rms,pcm.length/16000);
     if(result==="voice"){talking=true;post("voice")}
     if(fast&&talking)post("chunk",{pcm:encode(result==="voice"?frames:[pcm])});
     if((live||fast)&&!talking&&frames.length>7)frames.shift();
@@ -63,7 +66,8 @@ async function start(key){
  }catch{if(id===key){close();post("failed")}}
 }
 window.chrome.webview.addEventListener("message",({data:m})=>{
- if(m.action==="start"){fast=!!m.fast;auto=m.auto;live=!!m.live;start(m.id)}
+ if(m.action==="start"){fast=!!m.fast;short=!!m.shortTurn;meter=!!m.meter;monitor=!!m.monitor;auto=m.auto;live=!!m.live;start(m.id)}
+ if(m.action==="repeat"&&m.id===id&&monitor){reset();monitor=false}
  if(m.action==="stop"){id=m.id;close()}
  if(m.action==="finish"&&m.id===id)finish();
 });

@@ -17,7 +17,7 @@ function simulation(delayed=false){
    createScriptProcessor(){return pump={connect(){},disconnect(){}}}
  },btoa};
  vm.runInNewContext(fs.readFileSync(require.resolve('../Desktop/audio/ui/voice.js'),'utf8'),context);
- return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id,live=false,fast=false)=>handler({data:{action,id,live,fast,auto:true}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
+ return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id,live=false,fast=false,extras={})=>handler({data:{action,id,live,fast,auto:true,...extras}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
 }
 const turn=()=>new Promise(r=>setImmediate(r));
 test("no passive mic; explicit start requests AEC and NS, voice ends on silence",async()=>{
@@ -73,4 +73,21 @@ test("fast English streams contiguous PCM and finishes at 512 ms of quiet",async
  m.send("stop",7);const count=m.events.length;
  for(let i=0;i<12;i++)m.audio(.05);
  assert.equal(count,m.events.length);
+});
+test("command mode ends at five quiet frames, 320 ms",async()=>{
+ const m=simulation();m.send("start",11,false,true,{shortTurn:true});await turn();
+ for(let i=0;i<8;i++)m.audio(.12);
+ for(let i=0;i<4;i++)m.audio(0);
+ assert.equal(m.events.at(-1).type,"chunk");m.audio(0);
+ assert.equal(m.events.at(-1).type,"final");
+});
+test("calibration measures speaker output without feeding speech recognition",async()=>{
+ const m=simulation();m.send("start",12,false,true,{monitor:true,meter:true});await turn();
+ for(let i=0;i<15;i++)m.audio(.07);
+ assert.equal(m.events.filter(e=>e.type==="level").length,15);
+ assert.equal(m.events.some(e=>e.type==="voice"||e.type==="chunk"),false);
+ m.send("repeat",12);for(let i=0;i<4;i++)m.audio(.1);
+ for(let i=0;i<9;i++)m.audio(0);
+ assert.equal(m.events.at(-1).type,"final");
+ assert.equal(Buffer.from(m.events.at(-1).pcm,"base64").length,12*2048);
 });

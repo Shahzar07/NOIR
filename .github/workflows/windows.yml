@@ -27,6 +27,7 @@ jobs:
             if ($LASTEXITCODE) { throw "Voice checks failed" }
           }
       - name: Publish
+        id: publish
         run: dotnet publish Desktop -c Release --self-contained true -r win-x64 -o publish
       - name: Windows control and browser tests
         shell: pwsh
@@ -45,6 +46,10 @@ jobs:
           if (!$voice.WaitForExit(130000)) { throw "Voice fixture timed out" }
           Get-Content voice-results.txt
           if ($voice.ExitCode) { throw "Synthetic voice test failed" }
+      - name: Package and verify the installed application
+        if: always() && steps.publish.outcome == 'success'
+        shell: pwsh
+        run: ./packaging/Windows.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,4 +60,15 @@ jobs:
             base.en-results.txt
             browser-results.txt
             voice-results.txt
+            captures/*.png
+            installer-results.txt
+            dist/SHA256SUMS.txt
           retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: NOIR-0.5.0-Setup-x64
+          path: dist/
+          compression-level: 0
+          retention-days: 14

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using E=System.Windows.Automation.AutomationElement;
 namespace Noir;
 
-internal record Surface(Target Key,string Label,E Node,Intent Action,double Scroll=-1,bool Native=false)
+internal record Surface(Target Key,string Label,E Node,Intent Action,double Scroll=-1,bool Native=false,string Binding="")
 {
     [DllImport("user32")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32")] static extern bool IsWindowEnabled(nint h);
@@ -62,7 +62,25 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         ct.ThrowIfCancellationRequested();
         var node=focus!;double pos=-1;
         string label=app+" · "+title;string state="";
+        static IEnumerable<E> OpenWindows()=>E.RootElement.FindAll(TreeScope.Children,new PropertyCondition(E.ControlTypeProperty,ControlType.Window))
+            .Cast<E>().Where(e=>e.Current.ProcessId!=Environment.ProcessId&&CanSee(e)&&e.Current.NativeWindowHandle!=0);
         switch(action.Verb){
+            case Verb.Windows:
+                var titles=new List<string>();
+                foreach(var win in OpenWindows().Take(60)){
+                    ct.ThrowIfCancellationRequested();
+                    using var target=Process.GetProcessById(win.Current.ProcessId);
+                    if(!Protected(target.ProcessName.ToLowerInvariant())&&Name(win)!="")titles.Add(Name(win));
+                }
+                label="Switch window + exact title\n"+string.Join("\n",titles);break;
+            case Verb.Point:
+                state=PointTarget.Bind(h);break;
+            case Verb.Maximize:case Verb.Restore:
+                node=root;
+                var frame=Pattern<WindowPattern>(node,WindowPattern.Pattern).Current;
+                Must(!frame.IsModal&&frame.CanMaximize,"This window cannot be resized.");
+                Must(frame.WindowVisualState==(action.Verb==Verb.Maximize?WindowVisualState.Normal:WindowVisualState.Maximized),"Window already in that state or unavailable.");
+                state=frame.WindowVisualState.ToString();break;
             case Verb.Inspect:
                 var controls=Find(root,ControlType.TabItem,ControlType.Button,ControlType.Hyperlink,ControlType.Edit,ControlType.Document);
                 var names=controls.Select(e=>e.Current.ControlType.ProgrammaticName.Split('.').Last()+" · "+Name(e)).Distinct().Take(40);
@@ -88,10 +106,10 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 node=Unique(Find(root,ControlType.Button,ControlType.Hyperlink,ControlType.MenuItem).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
                 Pattern<InvokePattern>(node,InvokePattern.Pattern);break;
             case Verb.Window:
-                node=Unique(E.RootElement.FindAll(TreeScope.Children,new PropertyCondition(E.ControlTypeProperty,ControlType.Window))
-                    .Cast<E>().Where(e=>e.Current.ProcessId!=pid&&e.Current.ProcessId!=Environment.ProcessId&&CanSee(e)&&Intent.Match(e.Current.Name,action.Arg)));
+                node=Unique(OpenWindows().Where(e=>e.Current.NativeWindowHandle!=h&&Intent.Match(e.Current.Name,action.Arg)));
                 using(var dest=Process.GetProcessById(node.Current.ProcessId)){
-                    Must(dest.ProcessName.ToLowerInvariant() is "msedge" or "chrome" or "firefox" or "notepad" or "explorer" or "code" or "winword" or "excel" or "powerpnt" or "calc" or "calculatorapp","Unsupported destination. Focus it manually.");
+                    Must(!Protected(dest.ProcessName.ToLowerInvariant()),"Protected destination. Focus it manually.");
+                    Must(!Pattern<WindowPattern>(node,WindowPattern.Pattern).Current.IsModal);
                     Must(node.Current.NativeWindowHandle!=0);
                     title+="|"+dest.Id+"|"+dest.StartTime.Ticks;
                 }
@@ -122,7 +140,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 }
                 node=candidate??Unique(Find(root,ControlType.Document,ControlType.List,ControlType.Pane).Where(e=>e.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern)&&((ScrollPattern)pattern).Current.VerticallyScrollable));
                 pos=Pattern<ScrollPattern>(node,ScrollPattern.Pattern).Current.VerticalScrollPercent;
-                Must(pos>=0&&(action.Verb==Verb.Down?pos<100:pos>0),"No further scroll available.");
+                Must(pos>=0&&(action.Verb is Verb.Down or Verb.Bottom?pos<100:pos>0),"No further scroll available.");
                 break;
         }
         ct.ThrowIfCancellationRequested();
@@ -130,7 +148,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         if(browser&&action.Verb==Verb.Insert)Must(context.Length>0);
         var key=new Target(h,pid,p.StartTime.ToUniversalTime().Ticks,h,Id(node), $"{title}|{context}|{Id(focus!)}|{Name(node)}|{pos}|{action.Verb}|{state}",true,true);
         Must(h==Notepad.GetForegroundWindow()&&Same(focus!,E.FocusedElement));
-        return new(key,action.Verb==Verb.Inspect?label:action.Verb==Verb.Launch?"Open "+action.Arg:$"{app} · {action.Verb} · {Name(node)}"+(action.Verb==Verb.Toggle?" · currently "+state:""),node,action,pos);
+        return new(key,action.Verb is Verb.Inspect or Verb.Windows?label:action.Verb==Verb.Point?$"{app} · One click at {state.Split('|')[0]}. Check the pointer. No semantic verification.":action.Verb==Verb.Launch?"Open "+action.Arg:$"{app} · {action.Verb} · {Name(node)}"+(action.Verb==Verb.Toggle?" · currently "+state:""),node,action,pos,false,state);
     }
     public static bool Apply(Surface original,Guard gate,Ticket ticket,string text,CancellationToken ct){
         if(original.Native)return Notepad.Apply(gate,ticket,text,ct);
@@ -148,6 +166,18 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         Check();
         Func<bool> verify;
         switch(current.Action.Verb){
+            case Verb.Point:
+                Check();return PointTarget.Click(h,current.Binding,ct);
+            case Verb.Maximize:case Verb.Restore:
+                var frame=Pattern<WindowPattern>(node,WindowPattern.Pattern);
+                var goal=current.Action.Verb==Verb.Maximize?WindowVisualState.Maximized:WindowVisualState.Normal;
+                Check();frame.SetWindowVisualState(goal);
+                verify=()=>frame.Current.WindowVisualState==goal;break;
+            case Verb.Top:case Verb.Bottom:
+                var list=Pattern<ScrollPattern>(node,ScrollPattern.Pattern);
+                double end=current.Action.Verb==Verb.Top?0:100;
+                Check();list.SetScrollPercent(ScrollPattern.NoScroll,end);
+                verify=()=>Math.Abs(list.Current.VerticalScrollPercent-end)<.1;break;
             case Verb.Click:
                 var invoke=Pattern<InvokePattern>(node,InvokePattern.Pattern);
                 var before=Name(E.FromHandle(h));

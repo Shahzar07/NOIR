@@ -1,5 +1,5 @@
 namespace Noir;
-public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle }
+public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle, Maximize, Restore, Top, Bottom, Windows, Point }
 public record Intent(Verb Verb,string Arg="")
 {
     // Explicit English conjunctions only. Once dictation begins the rest stays literal.
@@ -15,7 +15,7 @@ public record Intent(Verb Verb,string Arg="")
             remaining=remaining[(split.Index+split.Length)..].Trim();
             if(items.Count>=6)throw new InvalidOperationException("Limit local requests to six steps.");
         }
-        if(items.Count>1&&items.Any(a=>a.Verb==Verb.Inspect||a.Arg.Contains('\n')||a.Arg.Length>500)
+        if(items.Count>1&&items.Any(a=>a.Verb is Verb.Inspect or Verb.Windows or Verb.Point||a.Arg.Contains('\n')||a.Arg.Length>500)
             ||items.SkipLast(1).Any(a=>a.Verb==Verb.Click))
             throw new InvalidOperationException("Use inspection alone and clicks last. Keep each step under 500 characters.");
         return items.ToArray();
@@ -28,10 +28,16 @@ public record Intent(Verb Verb,string Arg="")
     }
     public static Intent Parse(string input){
         var s=Guard.Validate(input).Trim();var normalized=s.TrimEnd('.','۔','?').ToLowerInvariant();
+        if(normalized is "maximize window" or "maximise window")return new(Verb.Maximize);
+        if(normalized=="restore window")return new(Verb.Restore);
+        if(normalized is "list windows" or "show windows")return new(Verb.Windows);
+        if(normalized=="click here")return new(Verb.Point);
+        if(normalized=="scroll to top")return new(Verb.Top);
+        if(normalized=="scroll to bottom")return new(Verb.Bottom);
         if(normalized.StartsWith("open ")||normalized.StartsWith("launch ")){
-            var name=normalized[(normalized.IndexOf(' ')+1)..].Trim() switch{"google chrome"=>"chrome","microsoft edge"=>"edge","explorer"=>"file explorer","note pad"=>"notepad",var a=>a};
-            if(name is "notepad" or "calculator" or "file explorer" or "chrome" or "edge")return new(Verb.Launch,name);
-            throw new InvalidOperationException("Supported apps are Notepad, Calculator, File Explorer, Chrome and Edge.");
+            var name=normalized[(normalized.IndexOf(' ')+1)..].Trim() switch{"google chrome"=>"chrome","microsoft edge"=>"edge","explorer"=>"file explorer","microsoft paint"=>"paint","note pad"=>"notepad",var a=>a};
+            if(name is "notepad" or "calculator" or "file explorer" or "chrome" or "edge" or "paint" or "character map" or "word" or "excel" or "powerpoint" or "firefox")return new(Verb.Launch,name);
+            throw new InvalidOperationException("No approved launch target. Open it manually and use list windows.");
         }
         if(normalized is "inspect" or "inspect window" or "read window" or "what's on my screen" or "ونڈو دکھاؤ")return new(Verb.Inspect);
         if(normalized is "scroll down" or "neeche karo" or "نیچے کرو" or "نیچے سکرول کرو")return new(Verb.Down);
