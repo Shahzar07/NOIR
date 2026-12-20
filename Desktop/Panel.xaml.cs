@@ -23,6 +23,7 @@ public partial class Panel : Window
     readonly DispatcherTimer watch=new(){Interval=TimeSpan.FromMilliseconds(60)};
     Ticket? ticket;
     Surface? surface;
+    (long Window,string Id)? focusedStep;
     void ModeChanged(object sender,RoutedEventArgs e){if(ticket!=null||steps!=null)Abort("Mode changed. Review again.");}
     CancellationTokenSource? job;
     SpeechRecognitionEngine? rec;
@@ -89,7 +90,7 @@ public partial class Panel : Window
     void Clear(object sender,RoutedEventArgs e){Abort("Preview cleared.");Note.Clear();Details.Clear();Details.Visibility=Explain.Visibility=Visibility.Collapsed;}
     void StopClick(object sender,RoutedEventArgs e)=>Abort("Stopped. Check the target if an insertion was already dispatched.");
     void Cancel(){
-        StopLive();steps=null;checkingAudio=false;
+        StopLive();steps=null;focusedStep=null;checkingAudio=false;
         inFlight=0;ClearApproval();job?.Cancel();job=null;
         try{speech?.SpeakAsyncCancelAll();}catch{}
         CloseMic();Busy(false);
@@ -138,7 +139,7 @@ public partial class Panel : Window
     }
     async void Review(){
         if(WindowState==WindowState.Minimized)return;
-        var pending=steps;Cancel();steps=pending;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(6));Busy(true);
+        var pending=steps;var binding=focusedStep;Cancel();steps=pending;focusedStep=binding;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(6));Busy(true);
         ShowState("Checking","Reading the active accessibility tree locally.");
         try{
             string text=Guard.Validate(Note.Text);
@@ -154,6 +155,9 @@ public partial class Panel : Window
                 ShowState("Window snapshot","Local accessibility labels only. Reinspect after changes.");return;
             }
             var target=found.Key;
+            if(steps!=null&&intent.Verb==Verb.Insert&&focusedStep is {} expected&&(target.Window!=expected.Window||target.Runtime!=expected.Id)){
+                Abort("The field changed after focus. Plan cancelled.");return;
+            }
             if(job!=c)return;
             if(!GetCursorPos(out pointer)||Notepad.GetForegroundWindow()!=target.Window)throw new InvalidOperationException("Focus changed. Review again.");
             surface=found;ticket=gate.Preview(target,intent.Verb==Verb.Insert?intent.Arg:text,Environment.TickCount64);
@@ -173,6 +177,7 @@ public partial class Panel : Window
             if(!verified){steps=null;ShowState("Unverified","Check the target before continuing. No retry.");return;}
             inFlight=0;job=null;Busy(false);
             if(steps!=null){
+                focusedStep=target.Action.Verb==Verb.Focus?(target.Key.Window,target.Key.Runtime):null;
                 steps.Complete(true);Details.Text=steps.Describe();
                 if(steps.Active){ShowState("Step verified","Focus the next target and press Ctrl + Shift + Enter to recheck.");return;}
                 steps=null;
