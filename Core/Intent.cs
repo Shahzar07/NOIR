@@ -1,14 +1,30 @@
 namespace Noir;
-public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window }
+public enum Verb { Inspect, Focus, Insert, Down, Up, Tab, Window, Launch, Click, Expand, Collapse, Select, Toggle }
 public record Intent(Verb Verb,string Arg="")
 {
+    public static bool TryCommand(string input,out Intent? command){
+        try{command=Parse(input);return true;}catch(InvalidOperationException){command=null;return false;}
+    }
     public static Intent Parse(string input){
         var s=Guard.Validate(input).Trim();var normalized=s.TrimEnd('.','۔','?').ToLowerInvariant();
+        if(normalized.StartsWith("open ")||normalized.StartsWith("launch ")){
+            var name=normalized[(normalized.IndexOf(' ')+1)..].Trim() switch{"google chrome"=>"chrome","microsoft edge"=>"edge","explorer"=>"file explorer","note pad"=>"notepad",var a=>a};
+            if(name is "notepad" or "calculator" or "file explorer" or "chrome" or "edge")return new(Verb.Launch,name);
+            throw new InvalidOperationException("Supported apps are Notepad, Calculator, File Explorer, Chrome and Edge.");
+        }
         if(normalized is "inspect" or "inspect window" or "read window" or "what's on my screen" or "ونڈو دکھاؤ")return new(Verb.Inspect);
         if(normalized is "scroll down" or "neeche karo" or "نیچے کرو" or "نیچے سکرول کرو")return new(Verb.Down);
         if(normalized is "scroll up" or "upar karo" or "اوپر کرو")return new(Verb.Up);
-        foreach(var (prefix,v) in new[]{("focus ",Verb.Focus),("switch tab ",Verb.Tab),("switch window ",Verb.Window),("ونڈو بدلو ",Verb.Window),("فوکس ",Verb.Focus),("type ",Verb.Insert),("لکھو ",Verb.Insert)})
-            if(s.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return new(v,Guard.Validate(s[prefix.Length..].Trim()));
+        foreach(var (prefix,v) in new[]{("focus ",Verb.Focus),("click ",Verb.Click),("select ",Verb.Select),("expand ",Verb.Expand),("collapse ",Verb.Collapse),("toggle ",Verb.Toggle),("switch tab ",Verb.Tab),("switch window ",Verb.Window),("ونڈو بدلو ",Verb.Window),("فوکس ",Verb.Focus),("type ",Verb.Insert),("لکھو ",Verb.Insert)})
+            if(s.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)){
+                var arg=Guard.Validate(s[prefix.Length..].Trim());
+                if(v is Verb.Click or Verb.Toggle or Verb.Select or Verb.Expand or Verb.Collapse){
+                    var allowed=arg.Length<=90&&!arg.Contains('\n')&&!System.Text.RegularExpressions.Regex.IsMatch(arg,
+                        @"(?i)\b(send|delete|remove|pay|confirm|order|buy|sell|trade|grant|install|execute|publish|post|accept|submit|allow|share|transfer|purchase|checkout|save|upload|authorize|download|reset|sign|agree|unsubscribe|permission|enable|disable|run|close|dismiss|discard|approve|connect|cancel|ok|yes)\b");
+                    if(!allowed)throw new InvalidOperationException("Sensitive or ambiguous control. Use it manually.");
+                }
+                return new(v,arg);
+            }
         throw new InvalidOperationException("Use inspect, scroll down/up, focus NAME, switch tab NAME or type TEXT. For prose use Text mode.");
     }
     public static void SafeField(string label,string id,bool password,bool empty,bool enabled,bool writable){

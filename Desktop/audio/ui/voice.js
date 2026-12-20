@@ -1,20 +1,20 @@
 "use strict";
-function detector(){
+function detector(fast=false){
  let voice=0,quiet=0,started=false,noise=.002;
  return (rms,dt)=>{
   const loud=rms>Math.max(.009,noise*3.2);
   if(!loud)noise=noise*.965+rms*.035;
   voice=loud?voice+dt:0;quiet=loud?0:quiet+dt;
   if(!started&&voice>=.15){started=true;return "voice"}
-  if(started&&quiet>.95)return "end";
+  if(started&&quiet>(fast ? .46 : .95))return "end";
   return "";
  };
 }
 if(typeof module!=="undefined")module.exports=detector;
 else{
 const post=(type,extra={})=>window.chrome.webview.postMessage({type,id,...extra});
-let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,live=false,talking=false;
-function reset(){frames=[];detect=detector();talking=false}
+let id=0,ctx,stream,source,pump,frames=[],active=false,detect,auto,live=false,talking=false,fast=false;
+function reset(){frames=[];detect=detector(fast);talking=false}
 function close(){
  active=false;
  stream?.getTracks().forEach(t=>t.stop());stream=null;
@@ -53,16 +53,17 @@ async function start(key){
     frames.push(pcm);
     const result=detect(Math.sqrt(pcm.reduce((a,x)=>a+x*x,0)/pcm.length),pcm.length/16000);
     if(result==="voice"){talking=true;post("voice")}
-    if(live&&!talking&&frames.length>7)frames.shift();
+    if(fast&&talking)post("chunk",{pcm:encode(result==="voice"?frames:[pcm])});
+    if((live||fast)&&!talking&&frames.length>7)frames.shift();
     if((result==="end"&&auto)||frames.length>=312){finish();return}
-    if(talking&&frames.length%32===0&&result!=="end")post("partial",{pcm:encode(frames.slice(-112))});
+    if(!fast&&talking&&frames.length%32===0&&result!=="end")post("partial",{pcm:encode(frames.slice(-112))});
   };
   source.connect(pump);pump.connect(ctx.destination);
   post("listening",{aec:settings.echoCancellation===true,ns:settings.noiseSuppression===true});
  }catch{if(id===key){close();post("failed")}}
 }
 window.chrome.webview.addEventListener("message",({data:m})=>{
- if(m.action==="start"){auto=m.auto;live=!!m.live;start(m.id)}
+ if(m.action==="start"){fast=!!m.fast;auto=m.auto;live=!!m.live;start(m.id)}
  if(m.action==="stop"){id=m.id;close()}
  if(m.action==="finish"&&m.id===id)finish();
 });

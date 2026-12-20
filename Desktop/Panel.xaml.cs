@@ -37,12 +37,14 @@ public partial class Panel : Window
     public bool ShortcutsReady=>hotkeys;
     nint handle,inFlight;
     System.Drawing.Point pointer;
+    [DllImport("user32")] static extern bool SetWindowDisplayAffinity(nint window,uint affinity);
     [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32")] static extern short GetAsyncKeyState(int key);
     public Panel(){
-        InitializeComponent();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
+        InitializeComponent();InitWatch();ApiKey.PasswordChanged+=(_,_)=>Busy(false);ApiModel.TextChanged+=(_,_)=>Busy(false);Loaded+=InitAudio;
         SourceInitialized+=(_,_)=>{
             handle=new WindowInteropHelper(this).Handle;
+            SetWindowDisplayAffinity(handle,0x11); // Best effort. Users still review every shared image.
             HwndSource.FromHwnd(handle).AddHook(Messages);
             hotkeys=Notepad.RegisterHotKey(handle,1,0x4005,88)&&Notepad.RegisterHotKey(handle,2,0x4006,32)&&
                     Notepad.RegisterHotKey(handle,3,0x4006,13)&&Notepad.RegisterHotKey(handle,4,0x4006,89)&&Notepad.RegisterHotKey(handle,5,0x4006,119);
@@ -51,7 +53,7 @@ public partial class Panel : Window
                 ShowState("Shortcut conflict","Close the conflicting app and restart NOIR. Dictation and insertion disabled.");
             }
             try{
-                var lang=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault();
+                var lang=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(r=>r.Culture.TwoLetterISOLanguageName=="en");
                 Engine.Text=lang==null?"No Windows speech recognizer. Use typed input.":"Local Windows speech · "+lang.Culture.Name+" · default devices";
                 Voice.IsEnabled=hotkeys;
             }catch{Engine.Text="Windows speech unavailable.";Voice.IsEnabled=hotkeys;}
@@ -98,11 +100,11 @@ public partial class Panel : Window
         try{speech?.SpeakAsyncCancelAll();}catch{}
         CloseMic();Busy(false);
     }
-    void Abort(string msg){Cancel();ShowState("Paused",msg);}
+    void Abort(string msg){StopWatch();Cancel();ShowState("Paused",msg);}
     void Busy(bool value){
         Note.IsReadOnly=value; Login.IsEnabled=!value; Explain.IsEnabled=Generate.IsEnabled=!value&&Available;
         TestDevices.IsEnabled=!value;Live.IsEnabled=live||!value;Route.IsEnabled=AskButton.IsEnabled=PlanButton.IsEnabled=See.IsEnabled=ApiPanel.IsEnabled=!value;
-        Models.IsEnabled=!value;Voice.IsEnabled=!value&&hotkeys;Mode.IsEnabled=Kind.IsEnabled=LanguageMode.IsEnabled=!value;
+        Models.IsEnabled=!value;Voice.IsEnabled=!value&&hotkeys;Mode.IsEnabled=Kind.IsEnabled=Instant.IsEnabled=!value;
     }
     void CloseMic(){
         EndAudio();var engine=rec;rec=null;
@@ -118,7 +120,7 @@ public partial class Panel : Window
         Cancel();
         try{
             if(Mode.SelectedIndex!=2){BeginAudio();return;}
-            var r=rec=new SpeechRecognitionEngine(SpeechRecognitionEngine.InstalledRecognizers().First());
+            var r=rec=new SpeechRecognitionEngine(SpeechRecognitionEngine.InstalledRecognizers().First(r=>r.Culture.TwoLetterISOLanguageName=="en"));
             r.LoadGrammar(new DictationGrammar());
             heard="";began=Environment.TickCount64;Busy(true);Voice.IsEnabled=true;
             Mic.Text="● MIC ON   /   LOCAL";Mic.Foreground=Brushes.Orange;
@@ -172,7 +174,7 @@ public partial class Panel : Window
     async void Confirm(){
         if(ticket is not {} t)return;
         if(!GetCursorPos(out var p)||p!=pointer||OtherInput()){Abort("Input changed. Review again.");return;}
-        inFlight=surface!.Action.Verb==Verb.Window?0:(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
+        inFlight=surface!.Action.Verb is Verb.Window or Verb.Launch?0:(nint)t.Target.Window;ticket=null;string text=Note.Text;var target=surface!;if(target.Action.Verb==Verb.Insert)text=target.Action.Arg;surface=null;var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(4));Busy(true);
         ShowState("Acting","Rechecking the target and verifying the action.");
         try{
             bool verified=await Task.Run(()=>Surface.Apply(target,gate,t,text,c.Token)).WaitAsync(c.Token);
@@ -182,9 +184,14 @@ public partial class Panel : Window
             if(steps!=null){
                 focusedStep=target.Action.Verb==Verb.Focus?(target.Key.Window,target.Key.Runtime):null;
                 steps.Complete(true);Details.Text=steps.Describe();
-                if(steps.Active){ShowState("Step verified","Focus the next target and press Ctrl + Shift + Enter to recheck.");return;}
+                if(steps.Active){
+                    if(target.Action.Verb==Verb.Click){Abort("View changed after click. Check the new page before planning again.");return;}
+                    ShowState("Step verified","Checking the next target.");
+                    Review();return;
+                }
                 steps=null;
             }
+            if(target.Action.Verb==Verb.Click){ShowState("View changed","Check the new window title and page. NOIR will not repeat the click.");return;}
             ShowState("Verified",target.Label+" · Confirmed by readback.");
             Say("Done. I verified the result.");
         }catch{if(job==c)steps=null;if(job==c)ShowState("Unverified","Target changed or editor unavailable. Inspect the target before continuing. No retry.");}

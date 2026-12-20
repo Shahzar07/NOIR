@@ -50,16 +50,48 @@ Refused(()=>Intent.SafeField("Subject","",true,true,true,true),"password flag");
 Refused(()=>Intent.SafeField("Subject","",false,false,true,true),"existing text");
 Test(!Intent.Match("Pay now","Pay"),"no fuzzy matches");
 Test(await LocalSpeech.Run("missing",new float[16000],"auto",default)=="","ignore silence without model");
+foreach(var (request,verb) in new[]{("open calculator",Verb.Launch),("launch Google Chrome",Verb.Launch),("click Home",Verb.Click),("select Music",Verb.Select),("expand Pictures",Verb.Expand),("collapse Documents",Verb.Collapse),("toggle Show tips",Verb.Toggle)})
+    Test(Intent.Parse(request).Verb==verb,request);
+foreach(var forbidden in new[]{"open cmd","launch example.exe","open https://example.org","click Send message","toggle Enable sharing","select Buy now","click Confirm","click OK"})
+    Refused(()=>Intent.Parse(forbidden),"block "+forbidden);
 var sw=Stopwatch.StartNew();
 for(int i=0;i<100000;i++){a=g.Preview(t,text,i);if(!g.Consume(a,t,text,i+1))throw new Exception();}
-Console.WriteLine($"{n} checks passed. 100,000 synthetic gate cycles in {sw.Elapsed.TotalMilliseconds:F1} ms. Linux CPU only; no UI, network or speech.");
+Console.WriteLine($"{n} checks passed. 100,000 synthetic gate cycles in {sw.Elapsed.TotalMilliseconds:F1} ms. Synthetic test only.");
+static double Wer(string line){
+    var reference="and so my fellow americans ask not what your country can do for you ask what you can do for your country".Split(' ');
+    var words=System.Text.RegularExpressions.Regex.Matches(line.ToLowerInvariant(), "[a-z]+").Select(m=>m.Value).ToArray();
+    var d=Enumerable.Range(0,words.Length+1).ToArray();
+    for(int i=1;i<=reference.Length;i++){
+        int prior=d[0];d[0]=i;
+        for(int j=1;j<=words.Length;j++){
+            int old=d[j];
+            d[j]=Math.Min(Math.Min(old,d[j-1])+1,prior+(words[j-1]==reference[i-1]?0:1));
+            prior=old;
+        }
+    }
+    return d[^1]*100.0/reference.Length;
+}
 if(args.Length==2){
     var bytes=File.ReadAllBytes(args[1]);
     var offset=bytes.AsSpan().IndexOf("data"u8)+8;
     var pcm=Enumerable.Range(0,(bytes.Length-offset)/2).Select(i=>BitConverter.ToInt16(bytes,offset+2*i)/32768f).ToArray();
-    for(int j=0;j<3;j++){
-        sw.Restart();var transcript=await LocalSpeech.Run(args[0],pcm,"auto",default);
-        Console.WriteLine($"Whisper run {j+1} | {pcm.Length/16000.0:F2}s audio | {sw.ElapsedMilliseconds}ms | {transcript}");
+    if(args[0].EndsWith("tiny.en.bin")){
+        var audioRoot=Path.GetDirectoryName(Path.GetFullPath(args[0]))!;
+        sw.Restart(); EnglishStream.Warm(audioRoot); Console.WriteLine($"Fast English model load {sw.ElapsedMilliseconds} ms");
+        for(int pass=0;pass<3;pass++){
+            sw.Restart();int updates=0;
+            var decoder=new EnglishStream(audioRoot,_=>updates++);
+            for(int pos=offset;pos<bytes.Length;pos+=2048)decoder.Push(bytes[pos..Math.Min(bytes.Length,pos+2048)]);
+            var english=await decoder.Finish();
+            Console.WriteLine($"Streaming batch {pass+1}, {sw.ElapsedMilliseconds} ms, {updates} updates | WER {Wer(english):F1}% | {english}");
+            Test(english.Contains("country")&&updates>0,"stream recognized English");
+        }
+        var stopped=new EnglishStream(audioRoot,_=>{});stopped.Cancel();
+        try{await stopped.Finish();throw new Exception("Cancel ignored");}catch(OperationCanceledException){Test(true,"cancel stream");}
+    }
+    for(int j=0;j<(Environment.GetEnvironmentVariable("NOIR_STREAM_ONLY")=="1"?0:3);j++){
+        sw.Restart();var transcript=await LocalSpeech.Run(args[0],pcm,"en",default);
+        Console.WriteLine($"Whisper run {j+1} | {pcm.Length/16000.0:F2}s audio | {sw.ElapsedMilliseconds}ms | WER {Wer(transcript):F1}% | {transcript}");
         Test(transcript.Contains("country",StringComparison.OrdinalIgnoreCase),"English speech sample");
     }
 }

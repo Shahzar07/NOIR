@@ -20,7 +20,7 @@ internal static class ScreenShot
     [DllImport("gdi32")] static extern bool DeleteDC(nint dc);
     [DllImport("gdi32")] static extern bool BitBlt(nint dest,int x,int y,int w,int h,nint src,int left,int top,int flags);
     [StructLayout(LayoutKind.Sequential)]struct Rect{public int L,T,R,B;}
-    public static byte[] Grab(nint active,bool all){
+    public static byte[] Grab(nint active,bool all,int limit=2000){
         int x=GetSystemMetrics(76),y=GetSystemMetrics(77),w=GetSystemMetrics(78),h=GetSystemMetrics(79);
         if(!all){
             if(!GetWindowRect(active,out var r))throw new InvalidOperationException("Window unavailable.");
@@ -35,7 +35,7 @@ internal static class ScreenShot
             var ok=BitBlt(dc,0,0,w,h,src,x,y,0x00CC0020);SelectObject(dc,old);
             if(!ok||active!=Notepad.GetForegroundWindow())throw new InvalidOperationException("Capture cancelled. Check focus.");
             BitmapSource pixels=Imaging.CreateBitmapSourceFromHBitmap(bitmap,0,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
-            double scale=Math.Min(1,2000.0/Math.Max(w,h));
+            double scale=Math.Min(1,(double)limit/Math.Max(w,h));
             if(scale<1)pixels=new TransformedBitmap(pixels,new ScaleTransform(scale,scale));
             var encoder=new JpegBitmapEncoder{QualityLevel=87};encoder.Frames.Add(BitmapFrame.Create(pixels));
             using var ms=new MemoryStream();encoder.Save(ms);return ms.ToArray();

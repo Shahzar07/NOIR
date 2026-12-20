@@ -56,7 +56,7 @@ public partial class Panel
             var all=AllDisplays.IsChecked==true;
             byte[] jpeg;
             Opacity=0;
-            try{await Task.Delay(140,c.Token);jpeg=ScreenShot.Grab(window,all);}
+            try{await Task.Delay(140,c.Token);jpeg=(await Task.Run(()=>Observation.Sample(window,all,true),c.Token).WaitAsync(c.Token)).Image;}
             finally{Opacity=1;}
             if(!ScreenShot.Approve(this,jpeg,$"{Selected} • {ModelName} • {(all?"All displays":"Window rectangle")}\n{question[..Math.Min(question.Length,280)]}")||job!=c){
                 if(job==c)ShowState("Cancelled","Image discarded. Nothing sent.");return;
@@ -80,21 +80,21 @@ public partial class Panel
     }
     void ToggleLive(object sender,RoutedEventArgs e){
         if(live){Abort("Live session ended.");return;}
-        if(!Available||!ready||Mode.SelectedIndex==2){ShowState("Setup needed","Choose Whisper and connect a provider.");return;}
-        if(MessageBox.Show(this,$"Listen for up to 3 minutes or 10 replies? Every detected utterance, including other voices, is transcribed locally and sent as text to {Selected} ({ModelName}) with recent conversation. Your allowance or API charges apply. No desktop actions. Stop with Alt + Shift + X.","Start live conversation?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(!Available||!ready||Mode.SelectedIndex==2){ShowState("Setup needed","Select a local English model and connect a provider.");return;}
+        if(MessageBox.Show(this,$"Listen for up to 3 minutes or 10 replies? Every detected utterance, including other voices, is transcribed locally and sent as text to {Selected} ({ModelName}) with recent conversation. Your allowance or API charges apply. Say screen followed by a question while Watch is active to review a screenshot before sharing. No desktop actions. Stop with Alt + Shift + X.","Start live conversation?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         Cancel();live=true;turns=0;Live.Content="End live";BeginAudio();
     }
     static float[] Decode(string data){
         byte[] b=Convert.FromBase64String(data);float[] pcm=new float[b.Length/2];
         for(int i=0;i<pcm.Length;i++)pcm[i]=BitConverter.ToInt16(b,i*2)/32768f;return pcm;
     }
-    string LanguageCode=>LanguageMode.SelectedIndex switch{1=>"en",2=>"ur",3=>"mix",_=>"auto"};
-    string SpeechFile=>System.IO.Path.Combine(audioPath,Mode.SelectedIndex switch{0=>"tiny.bin",3=>"small.bin",_=>"base.bin"});
+    string LanguageCode=>"en";
+    string SpeechFile=>System.IO.Path.Combine(audioPath,Mode.SelectedIndex==1?"base.en.bin":"tiny.en.bin");
     async void Partial(string pcm){
         if(partialBusy)return;
         partialBusy=true;int id=audioId;var lang=LanguageCode;
         using var c=partial=new CancellationTokenSource(TimeSpan.FromSeconds(6));
-        var file=System.IO.Path.Combine(audioPath,"tiny.bin");
+        var file=System.IO.Path.Combine(audioPath,"tiny.en.bin");
         try{
             var result=await Task.Run(()=>LocalSpeech.Run(file,Decode(pcm),lang,c.Token));
             if(capture&&audioId==id&&!c.IsCancellationRequested&&result.Length>0)Note.Text=result;
@@ -105,12 +105,14 @@ public partial class Panel
         partial?.Cancel();turn?.Cancel();turn=null;speech?.SpeakAsyncCancelAll();
         Note.Clear();ShowState("Listening","Live · speak naturally. Only final transcripts go to your provider.");
     }
-    async void Reply(string pcm){
+    async void Reply(string pcm,EnglishStream? stream){
         partial?.Cancel();turn?.Cancel();var c=turn=new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var file=SpeechFile;var lang=LanguageCode;
         try{
             ShowState("Understanding","Live · transcribing locally");
-            var question=await Task.Run(()=>LocalSpeech.Run(file,Decode(pcm),lang,c.Token)).WaitAsync(c.Token);
+            using var cancel=c.Token.Register(()=>stream?.Cancel());
+            var question=Fast?(stream==null?"":await stream.Finish().WaitAsync(c.Token)):
+                await Task.Run(()=>LocalSpeech.Run(file,Decode(pcm),lang,c.Token)).WaitAsync(c.Token);
             if(turn!=c||!live)return;
             Note.Text=question;
             if(question.Length==0){ShowState("Listening","No clear speech.");return;}
@@ -119,9 +121,10 @@ public partial class Panel
             turns++;ShowState("Thinking",$"Live · {Selected} · {turns}/10");
             var context=string.Join("\n",history);
             string input=context.Length>0&&context.Length+question.Length<1850?context+"\nUser: "+question:question;
-            var answer=await Ask(Purpose.Discuss,input,c.Token);
+            bool vision=observing&&question.StartsWith("screen ",StringComparison.OrdinalIgnoreCase);
+            var answer=vision?await ScreenQuestion(question,c.Token):await Ask(Purpose.Discuss,input,c.Token);
             if(turn!=c||!live)return;
-            history.Enqueue("User: "+question+"\nAssistant: "+answer);while(history.Count>2)history.Dequeue();
+            if(!vision)history.Enqueue("User: "+question+"\nAssistant: "+answer);while(history.Count>2)history.Dequeue();
             Details.Text=answer;Details.Visibility=Visibility.Visible;Explain.Visibility=Visibility.Collapsed;
             ShowState("Speaking","Live · interrupt by speaking or press Stop.");
             speech??=new SpeechSynthesizer();

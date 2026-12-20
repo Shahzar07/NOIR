@@ -1,15 +1,23 @@
 $ErrorActionPreference = "Stop"
 $hashes = @{
- tiny = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
- base = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
- small = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+ "tiny.en" = "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b"
+ "base.en" = "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
 }
+$dir=Join-Path $PSScriptRoot 'Desktop/audio'
 foreach ($name in $hashes.Keys) {
- $dest = Join-Path $PSScriptRoot "Desktop/audio/$name.bin"
+ $dest = Join-Path $dir "$name.bin"
  if (!(Test-Path $dest)) {
   Invoke-WebRequest -Uri "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$name-q5_1.bin" -OutFile "$dest.part"
   if ((Get-FileHash "$dest.part").Hash -ne $hashes[$name]) { throw "Incorrect $name model checksum" }
   Move-Item "$dest.part" $dest
  }
  if ((Get-FileHash $dest).Hash -ne $hashes[$name]) { throw "Incorrect $name model checksum" }
+}
+$model="vosk-model-small-en-us-0.15"
+if (!(Test-Path "$dir/$model/am/final.mdl")) {
+ $zip=Join-Path $env:TEMP "NOIR-$([guid]::NewGuid()).zip"
+ Invoke-WebRequest "https://alphacephei.com/vosk/models/$model.zip" -OutFile $zip
+ if ((Get-FileHash $zip).Hash -ne "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498") {throw "Vosk checksum mismatch"}
+ Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+ Remove-Item -LiteralPath $zip
 }

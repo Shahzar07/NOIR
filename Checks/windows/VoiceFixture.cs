@@ -15,7 +15,7 @@ public partial class Panel
             try{
                 async Task Until(Func<bool> condition,int seconds){
                     var clock=Stopwatch.StartNew();
-                    while(!condition()){if(clock.Elapsed.TotalSeconds>seconds)throw new TimeoutException(panel.State.Text+" / "+panel.Engine.Text);await Task.Delay(100);}
+                    while(!condition()){if(clock.Elapsed.TotalSeconds>seconds)throw new TimeoutException(panel.State.Text+" / "+panel.Engine.Text);await Task.Delay(15);}
                 }
                 await Until(()=>panel.ready,25);
                 results.Add("PASS WPF panel and WebView2 local origin ready");
@@ -56,12 +56,12 @@ public partial class Panel
                 panel.AutoEnd.IsChecked=false;panel.Mode.SelectedIndex=0;
                 panel.BeginAudio();
                 await Until(()=>panel.capture&&panel.Note.Text.Length>0,18);
-                results.Add("PASS provisional transcript arrived while stream open");
+                results.Add($"PASS first partial after {Environment.TickCount64-panel.audioStart} ms from mic request in accelerated synthetic stream");
                 await Task.Delay(10500-(int)Math.Min(10500,Environment.TickCount64-panel.audioStart));
-                panel.Post("finish");
+                var end=Stopwatch.StartNew();panel.Post("finish");
                 await Until(()=>!panel.capture&&panel.job==null,55);
                 if(!panel.Note.Text.Contains("country",StringComparison.OrdinalIgnoreCase))throw new Exception("Final transcription missing keyword");
-                results.Add("PASS in-memory speech through WebView2, local Whisper and editable transcript");
+                results.Add($"PASS WebView2 to English stream to editable transcript. Manual finish to visible final {end.ElapsedMilliseconds} ms (15 ms polling).");
                 if(await core.ExecuteScriptAsync("window.fixtureEnded")!="true")throw new Exception("Track still open");
                 panel.Note.Clear();panel.BeginAudio();await Task.Delay(500);panel.Abort("Stopped");
                 await Task.Delay(250);

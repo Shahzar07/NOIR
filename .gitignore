@@ -5,3 +5,4 @@ publish/
 *.user
 *.pdb
 .vs/
+**/audio/vosk-model-*/

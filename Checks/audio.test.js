@@ -17,7 +17,7 @@ function simulation(delayed=false){
    createScriptProcessor(){return pump={connect(){},disconnect(){}}}
  },btoa};
  vm.runInNewContext(fs.readFileSync(require.resolve('../Desktop/audio/ui/voice.js'),'utf8'),context);
- return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id,live=false)=>handler({data:{action,id,live,auto:true}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
+ return {events,calls,stopCount:()=>stopCount,release:()=>release(),send:(action,id,live=false,fast=false)=>handler({data:{action,id,live,fast,auto:true}}),audio:amp=>pump.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(amp)}})};
 }
 const turn=()=>new Promise(r=>setImmediate(r));
 test("no passive mic; explicit start requests AEC and NS, voice ends on silence",async()=>{
@@ -59,4 +59,18 @@ test("stop during speech drops all future chunks",async()=>{
  m.send("stop",3);const count=m.events.length;
  for(let i=0;i<400;i++)m.audio(.05);
  assert.equal(m.events.length,count);
+});
+test("fast English streams contiguous PCM and finishes at 512 ms of quiet",async()=>{
+ const m=simulation();m.send("start",6,true,true);await turn();
+ for(let i=0;i<4;i++)m.audio(.05);
+ for(let i=0;i<7;i++)m.audio(0);
+ assert.equal(m.events.at(-1).type,"chunk");
+ m.audio(0);
+ const blocks=m.events.filter(e=>e.type==="chunk").map(e=>Buffer.from(e.pcm,"base64"));
+ assert.equal(m.events.at(-1).type,"final");
+ assert.equal(blocks.length,10);
+ assert.deepEqual(Buffer.concat(blocks),Buffer.from(m.events.at(-1).pcm,"base64"));
+ m.send("stop",7);const count=m.events.length;
+ for(let i=0;i<12;i++)m.audio(.05);
+ assert.equal(count,m.events.length);
 });

@@ -22,7 +22,7 @@ jobs:
           ./Models.ps1
           Invoke-WebRequest https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav -OutFile sample.wav
           if ((Get-FileHash sample.wav).Hash -ne "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e") { throw "Sample changed" }
-          foreach ($model in 'tiny','base','small') {
+          foreach ($model in 'tiny.en','base.en') {
             dotnet run --project Checks -c Release -- "Desktop/audio/$model.bin" sample.wav | Tee-Object "$model-results.txt"
             if ($LASTEXITCODE) { throw "Voice checks failed" }
           }
@@ -51,9 +51,8 @@ jobs:
           name: windows-evidence
           path: |
             windows-check.txt
-            tiny-results.txt
-            base-results.txt
-            small-results.txt
+            tiny.en-results.txt
+            base.en-results.txt
             browser-results.txt
             voice-results.txt
           retention-days: 7

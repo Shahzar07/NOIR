@@ -7,10 +7,20 @@ using Microsoft.Web.WebView2.Core;
 namespace Noir;
 public partial class Panel
 {
+    EnglishStream? decoder;
+    bool Fast=>Mode.SelectedIndex==0;
+    void StartStream(){
+        decoder?.Cancel();
+        EnglishStream? current=null;
+        current=new EnglishStream(audioPath,text=>Dispatcher.InvokeAsync(()=>{
+            if(capture&&current==decoder)Note.Text=text;
+        }));
+        decoder=current;
+    }
     bool checkingAudio;
     async void DeviceCheck(object sender,RoutedEventArgs e){
         if(capture||job!=null||rec!=null)return;
-        if(!ready||Mode.SelectedIndex==2){ShowState("Choose Whisper","Wait for the voice engine to load.");return;}
+        if(!ready||Mode.SelectedIndex==2){ShowState("Select local English","Wait for the voice engine to load.");return;}
         if(MessageBox.Show(this,"Play a phrase, then open the default microphone for up to 20 seconds? Repeat the phrase when the indicator lights. Replaces the preview. No audio or text is sent.","Local device test",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         Cancel();Note.Clear();Busy(true);
         var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(12));
@@ -49,7 +59,7 @@ public partial class Panel
         }catch{Engine.Text="WebView2 unavailable. Switch to Windows speech or type.";}
     }
     void Post(string action){
-        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,live,auto=live||AutoEnd.IsChecked==true||barge}));
+        if(ready)Audio.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{action,id=audioId,fast=Fast,live,auto=live||AutoEnd.IsChecked==true||barge}));
     }
     void BeginAudio(bool interrupt=false){
         if(!ready){ShowState("Voice unavailable","Wait for WebView2 or choose Windows speech in settings.");return;}
@@ -60,6 +70,7 @@ public partial class Panel
         try{Post("start");}catch{Abort("Cannot open the audio engine.");}
     }
     void EndAudio(){
+        decoder?.Cancel();decoder=null;
         if(!capture)return;
         capture=false;barge=false;queuedSpeech=null;audioId++;
         try{Post("stop");}catch{}
@@ -68,7 +79,8 @@ public partial class Panel
         if(e.Source!="https://voice.noir.invalid/index.html")return;
         using var obj=JsonDocument.Parse(e.WebMessageAsJson);var data=obj.RootElement;
         var type=data.GetProperty("type").GetString();
-        if(type=="ready"){ready=true;Engine.Text="Local Whisper ready · Windows default devices";return;}
+        if(type=="ready"){ready=true;Engine.Text="Local English voice · default devices";
+            _=Task.Run(()=>{try{EnglishStream.Warm(audioPath);}catch{Dispatcher.InvokeAsync(()=>Engine.Text="Fast model unavailable. Select local English.");}});return;}
         if(!capture||data.GetProperty("id").GetInt32()!=audioId)return;
         if(type=="failed"){Abort("Allow desktop microphone access or use Windows speech.");return;}
         if(type=="listening"){
@@ -90,15 +102,22 @@ public partial class Panel
             if(!barge)ShowState("Listening",Engine.Text+" · 20s limit");
             return;
         }
+        if(type=="chunk"&&Fast){
+            try{decoder?.Push(Convert.FromBase64String(data.GetProperty("pcm").GetString()!));}
+            catch{Abort("Audio stream disrupted. Try again.");}
+            return;
+        }
         if(type=="partial"){if(!checkingAudio)Partial(data.GetProperty("pcm").GetString()!);return;}
         if(type=="voice"){
+            if(Fast)StartStream();
             if(live){InterruptTurn();return;}
             if(barge){barge=false;speech?.SpeakAsyncCancelAll();Note.Clear();ShowState("Listening","Interrupted. Speak your next request.");}
             return;
         }
         if(type!="final")return;
         partial?.Cancel();
-        if(live){Reply(data.GetProperty("pcm").GetString()!);return;}
+        var streaming=decoder;decoder=null;
+        if(live){Reply(data.GetProperty("pcm").GetString()!,streaming);return;}
         if(barge){Abort("No interruption detected.");return;}
         CloseMic();Busy(true);var c=job=new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var timer=System.Diagnostics.Stopwatch.StartNew();ShowState("Understanding","Decoding locally. No audio uploaded.");
@@ -108,14 +127,19 @@ public partial class Panel
             for(int i=0;i<samples.Length;i++)samples[i]=BitConverter.ToInt16(bytes,i*2)/32768f;
             string file=SpeechFile;
             string lang=LanguageCode;
-            var text=await Task.Run(()=>LocalSpeech.Run(file,samples,lang,c.Token)).WaitAsync(c.Token);
+            using var cancel=c.Token.Register(()=>streaming?.Cancel());
+            var text=Fast?(streaming==null?"":await streaming.Finish().WaitAsync(c.Token)):
+                await Task.Run(()=>LocalSpeech.Run(file,samples,lang,c.Token)).WaitAsync(c.Token);
             if(job!=c||c.IsCancellationRequested)return;
             Note.Text=text;
             if(checkingAudio){
                 checkingAudio=false;
                 ShowState("Device check",$"Peak {samples.Select(x=>Math.Abs(x)).DefaultIfEmpty().Max():P0} · decode {timer.ElapsedMilliseconds} ms. Compare with ‘The blue train arrives at ten’.");return;
             }
-            ShowState(text==""?"Try again":"Review transcript",$"{timer.ElapsedMilliseconds} ms decode · Edit before Ctrl + Shift + Enter.");
+            if(text!=""&&Kind.SelectedIndex==0&&Instant.IsChecked==true&&Notepad.GetForegroundWindow()!=handle&&Intent.TryCommand(text,out _)){
+                job=null;Busy(false);Review();return;
+            }
+            ShowState(text==""?"Try again":"Review transcript",$"{timer.ElapsedMilliseconds} ms after endpoint · Edit before Ctrl + Shift + Enter.");
         }catch{if(job==c)ShowState("Voice unavailable","Check the CPU runtime and model files or select Windows speech.");}
         finally{if(job==c){job=null;Busy(false);}c.Dispose();}
     }

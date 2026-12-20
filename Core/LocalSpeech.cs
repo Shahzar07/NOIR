@@ -14,7 +14,7 @@ public sealed class LocalSpeech
         try{
             if(!loaded.TryGetValue(file,out var factory)){
                 using var fs=File.OpenRead(file);
-                if(Convert.ToHexString(await SHA256.HashDataAsync(fs,ct))!=(Path.GetFileName(file) switch{"tiny.bin"=>Tiny,"small.bin"=>"AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB",_=>Hash}))throw new InvalidDataException("Invalid model");
+                if(Convert.ToHexString(await SHA256.HashDataAsync(fs,ct))!=(Path.GetFileName(file) switch{"tiny.en.bin"=>"C77C5766F1CEF09B6B7D47F21B546CBDDD4157886B3B5D6D4F709E91E66C7C2B","base.en.bin"=>"4BAF70DD0D7C4247BA2B81FAFD9C01005AC77C2F9EF064E00DCF195D0E2FDD2F","tiny.bin"=>Tiny,"small.bin"=>"AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB",_=>Hash}))throw new InvalidDataException("Invalid model");
                 factory=loaded[file]=WhisperFactory.FromPath(file);
             }
             var builder=factory.CreateBuilder().WithThreads(Math.Clamp(Environment.ProcessorCount-1,1,6)).WithNoContext().WithLanguage(lang=="mix"?"ur":lang);

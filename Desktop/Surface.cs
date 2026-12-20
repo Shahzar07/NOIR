@@ -16,7 +16,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
     static bool Same(E a,E b)=>Id(a)==Id(b);
     static string Name(E e)=>Intent.Clean(e.Current.Name??"");
     static bool CanSee(E e)=>!e.Current.IsOffscreen&&!e.Current.IsPassword&&e.Current.IsEnabled;
-    static bool Inside(E e,E root){
+    internal static bool Belongs(E e,E root){
         for(int i=0;i<64&&e!=null;i++,e=TreeWalker.RawViewWalker.GetParent(e))
             if(Same(e,root))return true;
         return false;
@@ -34,6 +34,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         var hits=choices.Take(2).ToArray();
         Must(hits.Length==1,"No unique accessible target. Check the name, page or focus.");return hits[0];
     }
+    internal static bool Protected(string app)=>app is ("credentialuibroker" or "keepass" or "keepassxc" or "1password" or "bitwarden" or "consent" or "logonui" or "windowsterminal" or "cmd" or "powershell" or "pwsh" or "conhost");
     static bool Selected(E e)=>e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var p)&&((SelectionItemPattern)p).Current.IsSelected;
     static string Context(E root,bool browser){
         var tabs=Find(root,ControlType.TabItem).Where(Selected).Select(e=>Id(e)+":"+Name(e));
@@ -47,10 +48,10 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         Must(pid!=Environment.ProcessId,"Focus the other application before reviewing.");
         using var p=Process.GetProcessById(pid);
         string app=p.ProcessName.ToLowerInvariant();
-        Must(app is not ("credentialuibroker" or "keepass" or "keepassxc" or "1password" or "bitwarden" or "consent" or "logonui" or "windowsterminal" or "cmd" or "powershell" or "pwsh" or "conhost"),"Protected application. Use it manually.");
+        Must(!Protected(app),"Protected application. Use it manually.");
         bool browser=app is "chrome" or "msedge";
         var focus=E.FocusedElement;
-        Must(focus!=null&&!focus.Current.IsPassword&&Inside(focus,root),"Private or inaccessible focus. Operation blocked.");
+        Must(focus!=null&&!focus.Current.IsPassword&&Belongs(focus,root),"Private or inaccessible focus. Operation blocked.");
         string title=Name(root);
         if(action.Verb==Verb.Insert&&app=="notepad"){
             var nt=Notepad.Observe().target;
@@ -58,13 +59,32 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         }
         ct.ThrowIfCancellationRequested();
         var node=focus!;double pos=-1;
-        string label=app+" · "+title;
+        string label=app+" · "+title;string state="";
         switch(action.Verb){
             case Verb.Inspect:
                 var controls=Find(root,ControlType.TabItem,ControlType.Button,ControlType.Hyperlink,ControlType.Edit,ControlType.Document);
                 var names=controls.Select(e=>e.Current.ControlType.ProgrammaticName.Split('.').Last()+" · "+Name(e)).Distinct().Take(40);
                 label+="\nFocused · "+focus!.Current.LocalizedControlType+" "+Name(focus)+"\n"+string.Join("\n",names);
                 break;
+            case Verb.Launch:
+                state=Launch.Locate(action.Arg);
+                break;
+            case Verb.Expand:case Verb.Collapse:
+                node=Unique(Find(root,ControlType.TreeItem,ControlType.ComboBox,ControlType.Button,ControlType.MenuItem).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
+                var expansion=Pattern<ExpandCollapsePattern>(node,ExpandCollapsePattern.Pattern).Current.ExpandCollapseState;
+                Must(expansion==(action.Verb==Verb.Expand?ExpandCollapseState.Collapsed:ExpandCollapseState.Expanded),"Already set or tree state unknown.");
+                state=expansion.ToString();break;
+            case Verb.Select:
+                node=Unique(Find(root,ControlType.ListItem,ControlType.TreeItem,ControlType.DataItem,ControlType.RadioButton).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
+                Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);
+                Must(!Selected(node),"Item already selected.");break;
+            case Verb.Toggle:
+                node=Unique(Find(root,ControlType.CheckBox,ControlType.Button).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
+                var toggle=Pattern<TogglePattern>(node,TogglePattern.Pattern).Current.ToggleState;
+                Must(toggle!=ToggleState.Indeterminate);state=toggle.ToString();break;
+            case Verb.Click:
+                node=Unique(Find(root,ControlType.Button,ControlType.Hyperlink,ControlType.MenuItem).Where(e=>Intent.Match(e.Current.Name,action.Arg)));
+                Pattern<InvokePattern>(node,InvokePattern.Pattern);break;
             case Verb.Window:
                 node=Unique(E.RootElement.FindAll(TreeScope.Children,new PropertyCondition(E.ControlTypeProperty,ControlType.Window))
                     .Cast<E>().Where(e=>e.Current.ProcessId!=pid&&e.Current.ProcessId!=Environment.ProcessId&&CanSee(e)&&Intent.Match(e.Current.Name,action.Arg)));
@@ -87,7 +107,7 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
                 Must(node.Current.ControlType==ControlType.Edit&&CanSee(node)&&node.Current.HasKeyboardFocus,"Focus a labeled, empty text input.");
                 var value=Pattern<ValuePattern>(node,ValuePattern.Pattern).Current;
                 Intent.SafeField(Name(node),node.Current.AutomationId,false,value.Value=="",true,!value.IsReadOnly);
-                if(browser)Must(Find(root,ControlType.Document).Any(doc=>Inside(node,doc)),"Only web page fields are eligible.");
+                if(browser)Must(Find(root,ControlType.Document).Any(doc=>Belongs(node,doc)),"Only web page fields are eligible.");
                 break;
             default:
                 var walker=TreeWalker.RawViewWalker;
@@ -106,25 +126,48 @@ internal record Surface(Target Key,string Label,E Node,Intent Action,double Scro
         ct.ThrowIfCancellationRequested();
         string context=Context(root,browser);
         if(browser&&action.Verb==Verb.Insert)Must(context.Length>0);
-        var key=new Target(h,pid,p.StartTime.ToUniversalTime().Ticks,h,Id(node), $"{title}|{context}|{Id(focus!)}|{Name(node)}|{pos}|{action.Verb}",true,true);
+        var key=new Target(h,pid,p.StartTime.ToUniversalTime().Ticks,h,Id(node), $"{title}|{context}|{Id(focus!)}|{Name(node)}|{pos}|{action.Verb}|{state}",true,true);
         Must(h==Notepad.GetForegroundWindow()&&Same(focus!,E.FocusedElement));
-        return new(key,action.Verb==Verb.Inspect?label:$"{app} · {action.Verb} · {Name(node)}",node,action,pos);
+        return new(key,action.Verb==Verb.Inspect?label:action.Verb==Verb.Launch?"Open "+action.Arg:$"{app} · {action.Verb} · {Name(node)}"+(action.Verb==Verb.Toggle?" · currently "+state:""),node,action,pos);
     }
     public static bool Apply(Surface original,Guard gate,Ticket ticket,string text,CancellationToken ct){
         if(original.Native)return Notepad.Apply(gate,ticket,text,ct);
         var current=Observe(original.Action,ct);var node=current.Node;
         Must(gate.Consume(ticket,current.Key,text,Environment.TickCount64));
         var h=(nint)current.Key.Window;
+        if(current.Action.Verb==Verb.Launch)return Launch.Open(current.Action.Arg,current.Key,ct);
         if(current.Action.Verb==Verb.Window){
             var dest=(nint)node.Current.NativeWindowHandle;
             Must(Notepad.GetForegroundWindow()==h&&IsWindowEnabled(dest)&&Intent.Match(node.Current.Name,current.Action.Arg));
             ct.ThrowIfCancellationRequested();
             return SetForegroundWindow(dest)&&Notepad.GetForegroundWindow()==dest&&Same(node,E.FromHandle(dest));
         }
-        void Check(){ct.ThrowIfCancellationRequested();Must(Notepad.GetForegroundWindow()==h&&IsWindowEnabled(h)&&CanSee(node)&&Inside(node,E.FromHandle(h)));ct.ThrowIfCancellationRequested();}
+        void Check(){ct.ThrowIfCancellationRequested();Must(Notepad.GetForegroundWindow()==h&&IsWindowEnabled(h)&&CanSee(node)&&Belongs(node,E.FromHandle(h)));ct.ThrowIfCancellationRequested();}
         Check();
         Func<bool> verify;
         switch(current.Action.Verb){
+            case Verb.Click:
+                var invoke=Pattern<InvokePattern>(node,InvokePattern.Pattern);
+                var before=Name(E.FromHandle(h));
+                Check();invoke.Invoke();
+                // An invoke acknowledgement alone cannot establish a result.
+                for(int attempt=0;attempt<12;attempt++){
+                    ct.ThrowIfCancellationRequested();
+                    if(Notepad.GetForegroundWindow()!=h)return false;
+                    if(Name(E.FromHandle(h))!=before)return true;
+                    Thread.Sleep(70);
+                }
+                return false;
+            case Verb.Expand:case Verb.Collapse:
+                var group=Pattern<ExpandCollapsePattern>(node,ExpandCollapsePattern.Pattern);Check();
+                bool expand=current.Action.Verb==Verb.Expand;
+                if(expand)group.Expand();else group.Collapse();
+                verify=()=>group.Current.ExpandCollapseState==(expand?ExpandCollapseState.Expanded:ExpandCollapseState.Collapsed);break;
+            case Verb.Toggle:
+                var box=Pattern<TogglePattern>(node,TogglePattern.Pattern);
+                var prior=box.Current.ToggleState;Check();box.Toggle();
+                verify=()=>box.Current.ToggleState==(prior==ToggleState.On?ToggleState.Off:ToggleState.On);break;
+            case Verb.Select:
             case Verb.Tab:
                 var tab=Pattern<SelectionItemPattern>(node,SelectionItemPattern.Pattern);Check();tab.Select();verify=()=>Selected(node);break;
             case Verb.Focus:
